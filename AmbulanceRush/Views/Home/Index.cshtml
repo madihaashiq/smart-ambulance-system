@@ -1,2 +1,53 @@
-﻿
-   
+﻿@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ambulance Rush</title>
+    <style>
+        * { box-sizing:border-box; margin:0; padding:0; }
+        body { font-family:"Segoe UI",sans-serif; background:#f5f7fb; color:#1e293b; }
+        nav { background:#14274e; display:flex; justify-content:space-between; flex-wrap:wrap; padding:16px 6%; }
+        nav a { color:#fff; text-decoration:none; margin-left:18px; }
+        nav .brand { margin:0; font-size:21px; font-weight:800; }
+        .hero { text-align:center; padding:80px 20px 110px; color:#fff; background:linear-gradient(135deg,#0f1f40,#1f5c99); }
+        h1 { font-size:48px; margin-bottom:14px; }
+        .buttons { display:flex; justify-content:center; flex-wrap:wrap; gap:14px; margin-top:34px; }
+        .btn { min-width:220px; padding:15px; border-radius:12px; font-weight:700; text-decoration:none; }
+        .red { background:#d33a2c; color:#fff; }
+        .white { background:#fff; color:#14274e; }
+        .cards { max-width:1000px; margin:-50px auto 40px; padding:0 20px; display:grid;
+                 grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:20px; }
+        .card { background:#fff; border-radius:16px; padding:28px; text-align:center; box-shadow:0 12px 30px rgba(20,39,78,.15); }
+        .card h3 { color:#14274e; margin:10px 0 8px; }
+    </style>
+</head>
+<body>
+    <nav>
+        <a class="brand" href="/">🚑 Ambulance Rush</a>
+        <div>
+            <a href="/">Home</a>
+            <a href="/Account/Login">Login</a>
+            <a href="/Account/Register">Sign up</a>
+        </div>
+    </nav>
+
+    <div class="hero">
+        <h1>Emergency in Lahore?</h1>
+        <p>Find a nearby hospital, request its ambulance and reserve a bed.</p>
+        <div class="buttons">
+            <a class="btn red" href="/Account/Login">Login / Sign up</a>
+            <a class="btn white" href="tel:1122">📞 Call Rescue 1122</a>
+        </div>
+    </div>
+
+    <div class="cards">
+        <div class="card"><h2>🏥</h2><h3>Find Hospital</h3><p>See nearby hospitals with free beds.</p></div>
+        <div class="card"><h2>🚑</h2><h3>Request Ambulance</h3><p>Urgent cases get priority.</p></div>
+        <div class="card"><h2>🛏️</h2><h3>Reserve a Bed</h3><p>A bed is held before you arrive.</p></div>
+    </div>
+</body>
+</html>
