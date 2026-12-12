@@ -1,0 +1,151 @@
+using System.Security.Claims;
+using System.Security.Cryptography;
+using AmbulanceRush.Data;
+using AmbulanceRush.Helpers;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+
+namespace AmbulanceRush.Controllers;
+
+public class AccountController : Controller
+{
+    private readonly Db _db;
+    public AccountController(Db db) => _db = db;
+
+    [HttpGet] public IActionResult Login() => View();
+    [HttpGet] public IActionResult Register() => View();
+
+    [HttpGet]
+    public IActionResult VerifyOtp() =>
+        TempData.Peek("UserId") == null ? RedirectToAction("Login") : View();
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Login(string Email, string Password, bool RememberMe)
+    {
+        var user = _db.Query(
+            "SELECT UserId, FullName, PasswordHash, Role, IsVerified FROM Users WHERE Email = @email",
+            r => new
+            {
+                Id = r.GetInt32(0),
+                Name = r.GetString(1),
+                Hash = r.GetString(2),
+                Role = r.GetString(3),
+                Verified = r.GetBoolean(4)
+            },
+            new SqlParameter("@email", Email ?? "")).FirstOrDefault();
+
+        if (user == null || !PasswordHelper.Verify(Password ?? "", user.Hash))
+        {
+            ViewBag.Error = "Wrong email or password.";
+            return View();
+        }
+
+        if (!user.Verified)
+        {
+            SendOtp(user.Id);
+            return RedirectToAction("VerifyOtp");
+        }
+
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim(ClaimTypes.Name, user.Name),
+            new Claim(ClaimTypes.Role, user.Role)
+        };
+        var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
+
+        await HttpContext.SignInAsync(new ClaimsPrincipal(identity),
+            new AuthenticationProperties { IsPersistent = RememberMe });
+
+        return RedirectToAction("Index", "Home");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult Register(string FullName, string Email, string Phone, string Password, string ConfirmPassword)
+    {
+        if (string.IsNullOrWhiteSpace(FullName) || string.IsNullOrWhiteSpace(Email) ||
+            Password == null || Password.Length < 8)
+        {
+            ViewBag.Error = "Fill all fields. Password needs at least 8 characters.";
+            return View();
+        }
+        if (Password != ConfirmPassword)
+        {
+            ViewBag.Error = "Passwords do not match.";
+            return View();
+        }
+
+        var exists = (int)_db.Scalar("SELECT COUNT(*) FROM Users WHERE Email = @email",
+            new SqlParameter("@email", Email))!;
+        if (exists > 0)
+        {
+            ViewBag.Error = "This email already has an account. Please login.";
+            return View();
+        }
+
+        var userId = (int)_db.Scalar(
+            @"INSERT INTO Users (FullName, Email, PasswordHash, Phone, Role)
+              OUTPUT INSERTED.UserId
+              VALUES (@name, @email, @hash, @phone, 'Patient')",
+            new SqlParameter("@name", FullName),
+            new SqlParameter("@email", Email),
+            new SqlParameter("@hash", PasswordHelper.Hash(Password)),
+            new SqlParameter("@phone", (object?)Phone ?? DBNull.Value))!;
+
+        SendOtp(userId);
+        return RedirectToAction("VerifyOtp");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult VerifyOtp(string Code)
+    {
+        if (TempData.Peek("UserId") is not int userId) return RedirectToAction("Login");
+
+        var rows = _db.Execute(
+            @"UPDATE OtpCodes SET IsUsed = 1
+              WHERE UserId = @id AND Code = @code AND IsUsed = 0 AND ExpiresAt > SYSDATETIME()",
+            new SqlParameter("@id", userId),
+            new SqlParameter("@code", Code ?? ""));
+
+        if (rows == 0)
+        {
+            ViewBag.Error = "Wrong or expired code. Login again to get a new one.";
+            return View();
+        }
+
+        _db.Execute("UPDATE Users SET IsVerified = 1 WHERE UserId = @id", new SqlParameter("@id", userId));
+        TempData.Clear();
+        return RedirectToAction("Login");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Logout()
+    {
+        await HttpContext.SignOutAsync();
+        return RedirectToAction("Login");
+    }
+
+    public IActionResult AccessDenied() => Content("Access denied: you do not have permission to open this page.");
+
+    // 6-digit code jo 5 minute baad expire hota hai
+    private void SendOtp(int userId)
+    {
+        var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
+
+        _db.Execute("UPDATE OtpCodes SET IsUsed = 1 WHERE UserId = @id", new SqlParameter("@id", userId));
+        _db.Execute(
+            "INSERT INTO OtpCodes (UserId, Code, ExpiresAt) VALUES (@id, @code, DATEADD(MINUTE, 5, SYSDATETIME()))",
+            new SqlParameter("@id", userId),
+            new SqlParameter("@code", code));
+
+        TempData["UserId"] = userId;
+                var email = (string)_db.Scalar("SELECT Email FROM Users WHERE UserId = @id",
+            new SqlParameter("@id", userId))!;
+        var sent = EmailSender.SendOtp(
+            HttpContext.RequestServices.GetRequiredService<IConfiguration>(), email, code);
+        TempData["DemoOtp"] = sent ? null : code;   // email fail ho to screen par
+    }
+}
+

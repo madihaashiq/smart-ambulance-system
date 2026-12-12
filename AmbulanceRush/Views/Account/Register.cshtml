@@ -1,0 +1,37 @@
+@{
+  ViewData["Title"] = "Sign up";
+}
+<link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+<div class="auth-wrap">
+<section class="auth-card">
+  <div class="auth-logo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></div>
+  <h1 class="auth-title">Create your account</h1>
+  <p class="auth-sub">Patient accounts only. Hospital staff, drivers and admins are added by the admin.</p>
+  @if (ViewBag.Error != null)
+  {
+    <div class="auth-alert auth-alert-error" role="alert">@ViewBag.Error</div>
+  }
+  <form asp-controller="Account" asp-action="Register" method="post">
+    <div class="auth-field"><label for="FullName">Full name</label>
+      <input type="text" id="FullName" name="FullName" placeholder="Ayesha Khan" autocomplete="name" maxlength="100" required></div>
+    <div class="auth-field"><label for="Email">Email</label>
+      <input type="email" id="Email" name="Email" placeholder="you@example.com" autocomplete="email" maxlength="150" required></div>
+    <div class="auth-field"><label for="Phone">Phone number</label>
+      <input type="tel" id="Phone" name="Phone" placeholder="03001234567" autocomplete="tel" pattern="(03\d{9}|\+923\d{9})" inputmode="tel" required>
+      <p class="auth-hint">Format: 03XXXXXXXXX</p></div>
+    <div class="auth-field"><label for="Password">Password</label>
+      <div class="auth-pw"><input type="password" id="Password" name="Password" placeholder="At least 8 characters" autocomplete="new-password" minlength="8" required>
+      <button type="button" class="auth-pw-toggle" data-toggle-password="Password" aria-pressed="false">Show</button></div>
+      <div class="auth-meter" id="pwStrength" data-level="0"><span></span><span></span><span></span></div>
+      <p class="auth-meter-text" id="pwStrengthText"></p></div>
+    <div class="auth-field"><label for="ConfirmPassword">Confirm password</label>
+      <input type="password" id="ConfirmPassword" name="ConfirmPassword" placeholder="Type the password again" autocomplete="new-password" required></div>
+    <div class="auth-row"><label class="auth-check"><input type="checkbox" required> I understand this is a demo project and I will use fictional data only.</label></div>
+    <button class="auth-btn" type="submit">Sign up</button>
+  </form>
+  <p class="auth-switch">Already have an account? <a class="auth-link" asp-controller="Account" asp-action="Login">Login</a></p>
+</section>
+</div>
+@section Scripts {
+  <script src="~/js/auth.js" asp-append-version="true"></script>
+}

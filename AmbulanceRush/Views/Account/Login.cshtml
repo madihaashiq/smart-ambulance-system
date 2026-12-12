@@ -1,0 +1,29 @@
+@{
+  ViewData["Title"] = "Login";
+}
+<link rel="stylesheet" href="~/css/auth.css" asp-append-version="true" />
+<div class="auth-wrap">
+<section class="auth-card">
+  <div class="auth-logo"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></div>
+  <h1 class="auth-title">Welcome back</h1>
+  <p class="auth-sub">Login to request an ambulance or reserve a hospital bed.</p>
+  @if (ViewBag.Error != null)
+  {
+    <div class="auth-alert auth-alert-error" role="alert">@ViewBag.Error</div>
+  }
+  <form asp-controller="Account" asp-action="Login" method="post">
+    <div class="auth-field"><label for="Email">Email</label>
+      <input type="email" id="Email" name="Email" placeholder="you@example.com" autocomplete="email" required></div>
+    <div class="auth-field"><label for="Password">Password</label>
+      <div class="auth-pw"><input type="password" id="Password" name="Password" placeholder="Your password" autocomplete="current-password" required>
+      <button type="button" class="auth-pw-toggle" data-toggle-password="Password" aria-pressed="false">Show</button></div></div>
+    <div class="auth-row"><label class="auth-check"><input type="checkbox" name="RememberMe" value="true"> Remember me</label>
+      <a class="auth-link" href="#">Forgot password?</a></div>
+    <button class="auth-btn" type="submit">Login</button>
+  </form>
+  <p class="auth-switch">New here? <a class="auth-link" asp-controller="Account" asp-action="Register">Create an account</a></p>
+</section>
+</div>
+@section Scripts {
+  <script src="~/js/auth.js" asp-append-version="true"></script>
+}
