@@ -1,10 +1,12 @@
 namespace AmbulanceRush.Models
 {
-    public class HospitalStaff
+    public class BedReservation
     {
-        public int StaffId { get; set; }
-        public int UserId { get; set; }      // links to Arfa's User (the login account)
-        public int HospitalId { get; set; }  // which hospital this person works at
-        public string Name { get; set; } = "";
+        public int ReservationId { get; set; }
+        public int RequestId { get; set; }   // links to Arfa's EmergencyRequest
+        public int BedId { get; set; }       // links to Bed
+        public string Status { get; set; } = "Reserved";  // Reserved, Occupied, Released
+        public DateTime ReservedAt { get; set; } = DateTime.Now;
+        public DateTime? ReleasedAt { get; set; }         // empty until released
     }
 }
