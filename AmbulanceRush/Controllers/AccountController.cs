@@ -58,8 +58,7 @@ public class AccountController : Controller
 
         await HttpContext.SignInAsync(new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = RememberMe });
-
-        return RedirectToAction("Index", "Home");
+        return RedirectToAction("Emergency", "Home");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
