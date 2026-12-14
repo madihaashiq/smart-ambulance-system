@@ -146,5 +146,58 @@ public class AccountController : Controller
             HttpContext.RequestServices.GetRequiredService<IConfiguration>(), email, code);
         TempData["DemoOtp"] = sent ? null : code;   // email fail ho to screen par
     }
+        [HttpGet] public IActionResult ForgotPassword() => View();
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult ForgotPassword(string Email)
+    {
+        TempData.Clear();
+        var userId = _db.Scalar("SELECT UserId FROM Users WHERE Email = @email",
+            new SqlParameter("@email", Email ?? ""));
+        if (userId != null) SendOtp((int)userId);
+        return RedirectToAction("ResetPassword");
+    }
+
+    [HttpGet] public IActionResult ResetPassword() => View();
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult ResetPassword(string Code, string Password, string ConfirmPassword)
+    {
+        if (Password == null || Password.Length < 8 || Password != ConfirmPassword)
+        {
+            ViewBag.Error = "Passwords must match and have at least 8 characters.";
+            return View();
+        }
+
+        var rows = 0;
+        if (TempData.Peek("UserId") is int userId)
+        {
+            rows = _db.Execute(
+                @"UPDATE OtpCodes SET IsUsed = 1
+                  WHERE UserId = @id AND Code = @code AND IsUsed = 0 AND ExpiresAt > SYSDATETIME()",
+                new SqlParameter("@id", userId), new SqlParameter("@code", Code ?? ""));
+
+            if (rows == 1)
+            {
+                _db.Execute("UPDATE Users SET PasswordHash = @hash, IsVerified = 1 WHERE UserId = @id",
+                    new SqlParameter("@hash", PasswordHelper.Hash(Password)),
+                    new SqlParameter("@id", userId));
+            }
+            else
+            {
+                // one wrong try cancels the code, so nobody can keep guessing
+                _db.Execute("UPDATE OtpCodes SET IsUsed = 1 WHERE UserId = @id", new SqlParameter("@id", userId));
+            }
+        }
+
+        if (rows != 1)
+        {
+            ViewBag.Error = "Wrong or expired code. Please request a new one.";
+            return View();
+        }
+
+        TempData.Clear();
+        return RedirectToAction("Login");
+    }
 }
 

@@ -3,7 +3,8 @@ namespace AmbulanceRush.Models;
 // Abstraction: every emergency must say how urgent it is
 public abstract class EmergencyCase
 {
-    public abstract int GetPriority();   // 1 = most urgent
+    public abstract int GetPriority(); 
+        public abstract string NeededSpecialty { get; }  // 1 = most urgent
 
     public static EmergencyCase Create(string type) => type switch
     {
@@ -14,10 +15,9 @@ public abstract class EmergencyCase
 }
 
 // Inheritance and polymorphism
-public class HeartAttackCase : EmergencyCase { public override int GetPriority() => 1; }
-public class AccidentCase : EmergencyCase { public override int GetPriority() => 2; }
-public class FireInjuryCase : EmergencyCase { public override int GetPriority() => 3; }
-
+public class HeartAttackCase : EmergencyCase { public override int GetPriority() => 1; public override string NeededSpecialty => "Cardiac"; }
+public class AccidentCase : EmergencyCase { public override int GetPriority() => 2; public override string NeededSpecialty => "Trauma"; }
+public class FireInjuryCase : EmergencyCase { public override int GetPriority() => 3; public override string NeededSpecialty => "Burns"; }
 public class RoadMap
 {
     private readonly List<(int From, int To, int Minutes)> _roads;
@@ -51,10 +51,11 @@ public class RoadMap
     }
 }
 
-public record HospitalOption(int Id, string Name, int Minutes, int FreeBeds)
+public record HospitalOption(int Id, string Name, int Minutes, int FreeBeds, string Specialty, bool Match)
 {
-    // Lower score is better: short drive and more free beds
-    public double Score => Minutes - 0.5 * FreeBeds;
+    // Lower score is better: short drive, more free beds, right specialty
+    public double Score => Minutes - 0.5 * FreeBeds - (Match ? 5 : 0);
+    
 }
 
 public record QueueItem(int RequestId, string Type, string Area, string Hospital, DateTime RequestedAt, bool Mine)

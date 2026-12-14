@@ -66,6 +66,7 @@
                     <div>
                         <h3>@h.Name @if (rank == 1) { <span class="tag">Recommended</span> }</h3>
                         <p>⏱️ @h.Minutes min &nbsp; 🛏️ @h.FreeBeds free beds &nbsp; ⭐ Score @h.Score.ToString("0.0")</p>
+                                                <p>🩺 @h.Specialty @if (h.Match) { <span class="tag">Specialty match</span> }</p>
                     </div>
                     <form asp-controller="Dispatch" asp-action="Reserve" method="post">
                         <input type="hidden" name="HospitalId" value="@h.Id" />

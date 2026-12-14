@@ -28,19 +28,26 @@ public class DispatchController : Controller
 
         var hospitals = _db.Query(
             @"SELECT h.HospitalId, h.Name, h.AreaId,
-                (SELECT COUNT(*) FROM Beds b WHERE b.HospitalId = h.HospitalId AND b.Status = 'Available')
+                (SELECT COUNT(*) FROM Beds b WHERE b.HospitalId = h.HospitalId AND b.Status = 'Available'),
+                ISNULL(h.Specialty, 'General')
               FROM Hospitals h",
-            r => (Id: r.GetInt32(0), Name: r.GetString(1), AreaId: r.GetInt32(2), Beds: r.GetInt32(3)));
+            r => (Id: r.GetInt32(0), Name: r.GetString(1), AreaId: r.GetInt32(2), Beds: r.GetInt32(3), Specialty: r.GetString(4)));
+
+        var needed = EmergencyCase.Create(Type).NeededSpecialty;
 
         var page = new ResultsPage
         {
-            Type = Type, Area = Area, Phone = Phone, Landmark = Landmark,
+            Type = Type,
+            Area = Area,
+            Phone = Phone,
+            Landmark = Landmark,
             Hospitals = hospitals
-                .Where(h => h.Beds > 0 && times.ContainsKey(h.AreaId))   // full hospitals are removed
-                .Select(h => new HospitalOption(h.Id, h.Name, times[h.AreaId], h.Beds))
+                .Where(h => h.Beds > 0 && times.ContainsKey(h.AreaId))
+                .Select(h => new HospitalOption(h.Id, h.Name, times[h.AreaId], h.Beds, h.Specialty, h.Specialty == needed))
                 .OrderBy(h => h.Score)
                 .ToList()
         };
+
         return View("~/Views/Home/Results.cshtml", page);
     }
 

@@ -18,7 +18,7 @@
       <div class="auth-pw"><input type="password" id="Password" name="Password" placeholder="Your password" autocomplete="current-password" required>
       <button type="button" class="auth-pw-toggle" data-toggle-password="Password" aria-pressed="false">Show</button></div></div>
     <div class="auth-row"><label class="auth-check"><input type="checkbox" name="RememberMe" value="true"> Remember me</label>
-      <a class="auth-link" href="#">Forgot password?</a></div>
+      <a class="auth-link" asp-controller="Account" asp-action="ForgotPassword">Forgot password?</a></div>
     <button class="auth-btn" type="submit">Login</button>
   </form>
   <p class="auth-switch">New here? <a class="auth-link" asp-controller="Account" asp-action="Register">Create an account</a></p>
