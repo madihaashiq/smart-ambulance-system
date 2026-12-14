@@ -60,7 +60,7 @@
             <a class="call" href="tel:1122">📞 Call Rescue 1122</a>
         </div>
     </div>
-<form class="main-form" asp-controller="Home" asp-action="Emergency" method="post">
+<form class="main-form" asp-controller="Dispatch" asp-action="Find" method="post">
         @if (ViewBag.Message != null)
         {
             <div class="msg">✅ @ViewBag.Message</div>
