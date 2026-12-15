@@ -96,5 +96,59 @@
     </form>
 
     <p class="note">Demo project. Not a real emergency service.</p>
+    <script>
+(function () {
+    const select = document.querySelector('select[name="Area"]');
+    if (!select) return;
+
+    // Demo areas (same coordinates as the database)
+    const areas = [
+        ['Johar Town', 31.4697, 74.2728], ['Iqbal Town', 31.5090, 74.2880],
+        ['Model Town', 31.4825, 74.3298], ['Gulberg', 31.5204, 74.3587],
+
+                ['DHA Phase 5', 31.4780, 74.4050],
+        ['Wapda Town', 31.4318, 74.2644], ['Township', 31.4508, 74.3064],
+        ['Faisal Town', 31.4790, 74.3045], ['Garden Town', 31.5010, 74.3210],
+        ['Cantt', 31.5165, 74.3920], ['Samanabad', 31.5360, 74.3010],
+        ['Shadman', 31.5390, 74.3300], ['Bahria Town', 31.3670, 74.1830]
+    ];
+
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = '📍 Use my location';
+    button.style.cssText = 'margin:0 0 14px;padding:11px 18px;border:1.5px solid #1f5c99;border-radius:10px;background:#fff;color:#1f5c99;font-weight:700;cursor:pointer';
+    const info = document.createElement('p');
+    info.style.cssText = 'font-size:13px;color:#64748b;margin-bottom:12px';
+    const row = select.closest('.row') || select.parentElement;
+    row.before(button, info);
+
+    // Haversine distance in km
+    function distance(lat1, lon1, lat2, lon2) {
+        const rad = d => d * Math.PI / 180;
+        const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 +
+                  Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2;
+        return 2 * 6371 * Math.asin(Math.sqrt(a));
+    }
+
+    button.onclick = () => {
+        if (!navigator.geolocation) { info.textContent = 'Location is not supported. Please choose your area.'; return; }
+        info.textContent = 'Finding your location...';
+        navigator.geolocation.getCurrentPosition(position => {
+            const { latitude, longitude } = position.coords;
+            const nearest = areas
+                .map(a => ({ name: a[0], km: distance(latitude, longitude, a[1], a[2]) }))
+                .sort((x, y) => x.km - y.km)[0];
+
+            if (nearest.km > 10) {
+                info.textContent = 'You are outside the demo areas. Please choose your area.';
+                return;
+            }
+            select.value = nearest.name;
+            info.textContent = 'Nearest area: ' + nearest.name + ' (' + nearest.km.toFixed(1) + ' km). Please check it.';
+        }, () => { info.textContent = 'Location not allowed. Please choose your area.'; },
+        { timeout: 10000 });
+    };
+})();
+</script>
 </body>
 </html>

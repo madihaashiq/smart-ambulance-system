@@ -45,5 +45,26 @@ public class HomeController : Controller
 
         return View();
     }
+        [Microsoft.AspNetCore.Authorization.Authorize]
+    public IActionResult Map([FromServices] AmbulanceRush.Data.Db db)
+    {
+        ViewBag.Hospitals = db.Query(
+            @"SELECT h.Name, h.Latitude, h.Longitude,
+                (SELECT COUNT(*) FROM Beds b WHERE b.HospitalId = h.HospitalId AND b.Status = 'Available')
+              FROM Hospitals h",
+            r => new { name = r.GetString(0), lat = (double)r.GetDecimal(1),
+                       lng = (double)r.GetDecimal(2), beds = r.GetInt32(3) });
+
+        ViewBag.Roads = db.Query(
+            @"SELECT a.Latitude, a.Longitude, b.Latitude, b.Longitude, r.TravelMinutes
+              FROM Roads r
+              JOIN Areas a ON a.AreaId = r.FromAreaId
+              JOIN Areas b ON b.AreaId = r.ToAreaId",
+            r => new { fromLat = (double)r.GetDecimal(0), fromLng = (double)r.GetDecimal(1),
+                       toLat = (double)r.GetDecimal(2), toLng = (double)r.GetDecimal(3),
+                       minutes = r.GetInt32(4) });
+
+        return View();
+    }
 }
     
