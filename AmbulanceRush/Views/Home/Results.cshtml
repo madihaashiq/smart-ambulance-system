@@ -43,7 +43,7 @@
         <b>🚑 Ambulance Rush</b>
         <div>
             <a asp-controller="Home" asp-action="Emergency">New emergency</a>
-            <a asp-controller="Dispatch" asp-action="Status">Queue</a>
+            <a asp-controller="Home" asp-action="Emergency">New request</a>
         </div>
     </nav>
     <div class="hero">
@@ -57,7 +57,10 @@
         }
 
         @if (searching)
-        {
+        {            if (ViewBag.EtaSource != null)
+            {
+                <p style="margin:0 0 14px; font-size:13px; color:#64748b">⏱️ @ViewBag.EtaSource</p>
+            }
             var rank = 0;
             foreach (var h in Model.Hospitals)
             {
@@ -99,12 +102,16 @@
                         <h3>#@position &nbsp; @q.Type (priority @q.Priority)</h3>
                         <p>📍 @q.Area → 🏥 @q.Hospital &nbsp; 🕒 @q.RequestedAt.ToString("hh:mm tt")</p>
                     </div>
-                    @if (q.Mine)
+                                       @if (q.Mine)
                     {
-                        <form asp-controller="Dispatch" asp-action="Cancel" method="post">
-                            <input type="hidden" name="RequestId" value="@q.RequestId" />
-                            <button type="submit">Cancel</button>
-                        </form>
+                        <div style="display:flex; gap:8px; align-items:center">
+                            <a asp-controller="Dispatch" asp-action="Track" asp-route-requestId="@q.RequestId"
+                               style="padding:9px 14px; border-radius:10px; background:#1f4e79; color:#fff; font-weight:700; text-decoration:none">🗺️ Track ambulance</a>
+                            <form asp-controller="Dispatch" asp-action="Cancel" method="post">
+                                <input type="hidden" name="RequestId" value="@q.RequestId" />
+                                <button type="submit">Cancel</button>
+                            </form>
+                        </div>
                     }
                 </div>
             }

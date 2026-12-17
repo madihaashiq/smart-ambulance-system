@@ -11,46 +11,78 @@ namespace AmbulanceRush.Controllers;
 public class DispatchController : Controller
 {
     private readonly Db _db;
-    public DispatchController(Db db) => _db = db;
+    private readonly IHospitalRepository _hospitals;
+    public DispatchController(Db db, IHospitalRepository hospitals) { _db = db; _hospitals = hospitals; }
+
 
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     // Step 1: show the best hospitals for this area
+        // Step 1: show the best hospitals for this area
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Find(string Type, string Area, string Phone, string? Landmark)
     {
         var areaId = AreaId(Area);
         if (areaId == 0) return RedirectToAction("Emergency", "Home");
 
-        var roads = _db.Query("SELECT FromAreaId, ToAreaId, TravelMinutes FROM Roads",
-            r => (From: r.GetInt32(0), To: r.GetInt32(1), Minutes: r.GetInt32(2)));
-        var times = new RoadMap(roads).ShortestTimes(areaId);
-
-        var hospitals = _db.Query(
-            @"SELECT h.HospitalId, h.Name, h.AreaId,
-                (SELECT COUNT(*) FROM Beds b WHERE b.HospitalId = h.HospitalId AND b.Status = 'Available'),
-                ISNULL(h.Specialty, 'General')
-              FROM Hospitals h",
-            r => (Id: r.GetInt32(0), Name: r.GetString(1), AreaId: r.GetInt32(2), Beds: r.GetInt32(3), Specialty: r.GetString(4)));
-
+        var times = new RoadMap(_hospitals.GetRoads()).ShortestTimes(areaId);   // demo minutes (fallback)
+        var hospitals = _hospitals.GetHospitals();
         var needed = EmergencyCase.Create(Type).NeededSpecialty;
+
+        var open = hospitals.Where(h => h.FreeBeds > 0 && times.ContainsKey(h.AreaId)).ToList();
+
+        // real road time from the patient's area to each hospital (OSRM); empty if not reachable
+        var area = _hospitals.GetArea(areaId)!;
+        var real = RealMinutes(area.Lat, area.Lng, open.Select(h => (h.Id, h.Lat, h.Lng)).ToList());
+        ViewBag.EtaSource = real.Count > 0 ? "Travel time by real roads (OpenStreetMap, no traffic)" : "Demo travel times";
+        
 
         var page = new ResultsPage
         {
-            Type = Type,
-            Area = Area,
-            Phone = Phone,
-            Landmark = Landmark,
-            Hospitals = hospitals
-                .Where(h => h.Beds > 0 && times.ContainsKey(h.AreaId))
-                .Select(h => new HospitalOption(h.Id, h.Name, times[h.AreaId], h.Beds, h.Specialty, h.Specialty == needed))
+            Type = Type, Area = Area, Phone = Phone, Landmark = Landmark,
+            Hospitals = open
+                .Select(h => new HospitalOption(h.Id, h.Name,
+                    real.TryGetValue(h.Id, out var m) ? m : times[h.AreaId],
+                    h.FreeBeds, h.Specialty, h.Specialty == needed))
                 .OrderBy(h => h.Score)
                 .ToList()
         };
-
         return View("~/Views/Home/Results.cshtml", page);
     }
 
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(6) };
+
+    // Asks the free OSRM server for the driving time (minutes) to every hospital.
+    // Any problem (no internet, server busy) returns an empty list, so the demo minutes are used instead.
+    private static Dictionary<int, int> RealMinutes(double fromLat, double fromLng, List<(int Id, double Lat, double Lng)> hospitals)
+    {
+        try
+        {
+            if (hospitals.Count == 0) return new();
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            var points = string.Join(";", new[] { string.Format(inv, "{0},{1}", fromLng, fromLat) }
+                .Concat(hospitals.Select(h => string.Format(inv, "{0},{1}", h.Lng, h.Lat))));
+            var json = Http.GetStringAsync("https://router.project-osrm.org/table/v1/driving/" + points + "?sources=0")
+                           .GetAwaiter().GetResult();
+            return ParseOsrm(json, hospitals.Select(h => h.Id).ToList());
+        }
+        catch { return new(); }
+    }
+
+    // Reads the OSRM answer: durations[0] = seconds from the patient (index 0) to every hospital.
+    internal static Dictionary<int, int> ParseOsrm(string json, List<int> hospitalIds)
+    {
+        var result = new Dictionary<int, int>();
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var row = doc.RootElement.GetProperty("durations")[0];
+        for (int i = 0; i < hospitalIds.Count; i++)
+        {
+            var cell = row[i + 1];
+            if (cell.ValueKind == System.Text.Json.JsonValueKind.Number)
+                result[hospitalIds[i]] = Math.Max(1, (int)Math.Ceiling(cell.GetDouble() / 60.0));
+        }
+        return result;
+    }
     // Step 2: hold one bed and save the request, both or nothing
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Reserve(int HospitalId, string Type, string Area, string Phone, string? Landmark)
@@ -93,7 +125,7 @@ public class DispatchController : Controller
             new SqlParameter("@r", requestId!), new SqlParameter("@b", bed)).ExecuteNonQuery();
 
         tx.Commit();
-        TempData["Info"] = "Bed reserved. No real ambulance has been sent (demo).";
+                        TempData["Info"] = "Bed reserved. Press Track ambulance to see it on the map (demo).";
         return RedirectToAction("Status");
     }
 
@@ -117,7 +149,16 @@ public class DispatchController : Controller
         };
         return View("~/Views/Home/Results.cshtml", page);
     }
-
+    // Open the tracking map for one of my own requests
+    public IActionResult Track(int requestId)
+    {
+        var row = _db.Query(
+            "SELECT HospitalId, AreaId FROM EmergencyRequests WHERE RequestId = @r AND UserId = @u",
+            r => (Hospital: r.GetInt32(0), Area: r.GetInt32(1)),
+            new SqlParameter("@r", requestId), new SqlParameter("@u", UserId)).FirstOrDefault();
+        if (row == default) return RedirectToAction("Status");
+        return RedirectToAction("Index", "Map", new { hospitalId = row.Hospital, areaId = row.Area });
+    }
     // Cancel your own request and free the bed
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Cancel(int RequestId)
@@ -137,7 +178,5 @@ public class DispatchController : Controller
         return RedirectToAction("Status");
     }
 
-    private int AreaId(string? name) =>
-        _db.Query("SELECT AreaId FROM Areas WHERE AreaName = @n", r => r.GetInt32(0),
-            new SqlParameter("@n", name ?? "")).FirstOrDefault();
+        private int AreaId(string? name) => _hospitals.FindAreaId(name);
 }

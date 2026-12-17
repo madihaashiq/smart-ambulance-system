@@ -1,4 +1,4 @@
-        @{
+@{
     Layout = null;
 }
 <!DOCTYPE html>
@@ -71,6 +71,7 @@
             <label><input type="radio" name="Type" value="Accident" required><span><b>🚗</b>Accident</span></label>
             <label><input type="radio" name="Type" value="Heart Attack"><span><b>❤️</b>Heart Attack</span></label>
             <label><input type="radio" name="Type" value="Fire Injury"><span><b>🔥</b>Fire Injury</span></label>
+            <label><input type="radio" name="Type" value="Stroke"><span><b>🧠</b>Stroke</span></label>
         </div>
 
         <div class="row">
@@ -105,8 +106,7 @@
     const areas = [
         ['Johar Town', 31.4697, 74.2728], ['Iqbal Town', 31.5090, 74.2880],
         ['Model Town', 31.4825, 74.3298], ['Gulberg', 31.5204, 74.3587],
-
-                ['DHA Phase 5', 31.4780, 74.4050],
+        ['DHA Phase 5', 31.4780, 74.4050],
         ['Wapda Town', 31.4318, 74.2644], ['Township', 31.4508, 74.3064],
         ['Faisal Town', 31.4790, 74.3045], ['Garden Town', 31.5010, 74.3210],
         ['Cantt', 31.5165, 74.3920], ['Samanabad', 31.5360, 74.3010],
@@ -130,21 +130,75 @@
         return 2 * 6371 * Math.asin(Math.sqrt(a));
     }
 
+    // ---- Real nearby hospitals (OpenStreetMap, no API key) + only nearby areas ----
+    const nearBox = document.createElement('div');
+    nearBox.style.cssText = 'margin:0 0 16px';
+    select.closest('.row')?.before(nearBox);
+
+    async function showNearby(lat, lon) {
+        // 1) dropdown: keep only demo areas within 10 km (or the 3 closest)
+        const sorted = areas.map(a => ({ name: a[0], km: distance(lat, lon, a[1], a[2]) })).sort((x, y) => x.km - y.km);
+        const close = sorted.filter(a => a.km <= 10);
+        const keep = new Set((close.length ? close : sorted.slice(0, 3)).map(a => a.name));
+        Array.from(select.options).forEach(o => {
+            const hide = o.value !== '' && sorted.some(a => a.name === o.value) && !keep.has(o.value);
+            o.hidden = hide; o.disabled = hide;
+        });
+
+        // 2) real hospitals around the user from OpenStreetMap
+        nearBox.textContent = 'Looking for real hospitals near you...';
+        const q = '[out:json][timeout:25];(node["amenity"="hospital"](around:6000,' + lat + ',' + lon + ');'
+                + 'way["amenity"="hospital"](around:6000,' + lat + ',' + lon + '););out center tags;';
+        try {
+            // try several free OpenStreetMap servers, one after another
+            const servers = ['https://overpass-api.de/api/interpreter',
+                             'https://overpass.kumi.systems/api/interpreter',
+                             'https://overpass.private.coffee/api/interpreter'];
+            let data = null;
+            for (const url of servers) {
+                try {
+                    const res = await fetch(url, { method: 'POST', body: 'data=' + encodeURIComponent(q) });
+                    if (res.ok) { data = await res.json(); break; }
+                } catch { /* try the next server */ }
+            }
+            if (!data) throw new Error('no server answered');
+            const list = data.elements
+                .map(e => ({ name: e.tags && e.tags.name, lat: e.lat ?? e.center?.lat, lon: e.lon ?? e.center?.lon }))
+                .filter(h => h.name && h.lat != null)
+                .map(h => ({ ...h, km: distance(lat, lon, h.lat, h.lon) }))
+                .sort((x, y) => x.km - y.km)
+                .slice(0, 8);
+
+            nearBox.textContent = '';
+            const title = document.createElement('div');
+            title.style.cssText = 'font-weight:700;margin-bottom:8px';
+            title.textContent = list.length ? '🏥 Real hospitals near you' : 'No hospitals found within 6 km.';
+            nearBox.appendChild(title);
+            list.forEach(h => {
+                const a = document.createElement('a');
+                a.href = 'https://www.google.com/maps/dir/?api=1&destination=' + h.lat + ',' + h.lon;
+                a.target = '_blank'; a.rel = 'noopener';
+                a.textContent = h.name + ' · ' + h.km.toFixed(1) + ' km · Directions';
+                a.style.cssText = 'display:block;padding:9px 12px;margin-bottom:6px;background:#fff;border:1px solid #e2e8f0;border-radius:8px;color:#1f5c99;font-size:14px;text-decoration:none';
+                nearBox.appendChild(a);
+            });
+        } catch {
+            nearBox.textContent = 'Could not load real hospitals. Check the internet and try again.';
+        }
+    }
+
     button.onclick = () => {
         if (!navigator.geolocation) { info.textContent = 'Location is not supported. Please choose your area.'; return; }
         info.textContent = 'Finding your location...';
         navigator.geolocation.getCurrentPosition(position => {
             const { latitude, longitude } = position.coords;
-            const nearest = areas
+            const here = areas
                 .map(a => ({ name: a[0], km: distance(latitude, longitude, a[1], a[2]) }))
-                .sort((x, y) => x.km - y.km)[0];
-
-            if (nearest.km > 10) {
-                info.textContent = 'You are outside the demo areas. Please choose your area.';
-                return;
-            }
-            select.value = nearest.name;
-            info.textContent = 'Nearest area: ' + nearest.name + ' (' + nearest.km.toFixed(1) + ' km). Please check it.';
+                .sort((x, y) => x.km - y.km);
+            select.value = here[0].name;
+            info.textContent = 'Your location: ' + latitude.toFixed(4) + ', ' + longitude.toFixed(4)
+                + ' → nearest area: ' + here[0].name + ' (' + here[0].km.toFixed(1) + ' km).';
+            showNearby(latitude, longitude);
         }, () => { info.textContent = 'Location not allowed. Please choose your area.'; },
         { timeout: 10000 });
     };

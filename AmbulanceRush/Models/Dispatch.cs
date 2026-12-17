@@ -9,6 +9,7 @@ public abstract class EmergencyCase
     public static EmergencyCase Create(string type) => type switch
     {
         "Heart Attack" => new HeartAttackCase(),
+                "Stroke" => new StrokeCase(),
         "Accident" => new AccidentCase(),
         _ => new FireInjuryCase()
     };
@@ -18,6 +19,7 @@ public abstract class EmergencyCase
 public class HeartAttackCase : EmergencyCase { public override int GetPriority() => 1; public override string NeededSpecialty => "Cardiac"; }
 public class AccidentCase : EmergencyCase { public override int GetPriority() => 2; public override string NeededSpecialty => "Trauma"; }
 public class FireInjuryCase : EmergencyCase { public override int GetPriority() => 3; public override string NeededSpecialty => "Burns"; }
+public class StrokeCase : EmergencyCase { public override int GetPriority() => 1; public override string NeededSpecialty => "Neuro"; }
 public class RoadMap
 {
     private readonly List<(int From, int To, int Minutes)> _roads;
