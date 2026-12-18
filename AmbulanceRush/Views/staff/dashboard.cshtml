@@ -1,0 +1,64 @@
+@model List<AmbulanceRush.Models.RequestRow>
+@{
+    ViewData["Title"] = "Hospital Dashboard";
+    var beds = (List<AmbulanceRush.Models.Bed>)ViewBag.Beds;
+}
+
+<h2>Hospital dashboard</h2>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<p>
+    Beds: <strong>@(beds.Count(b => b.Status == "Available"))</strong> available,
+    <strong>@(beds.Count(b => b.Status == "Reserved"))</strong> reserved,
+    <strong>@(beds.Count(b => b.Status == "Occupied"))</strong> occupied
+    (@beds.Count total)
+</p>
+
+<table class="table table-striped">
+    <thead>
+        <tr>
+            <th>#</th><th>Patient</th><th>Phone</th><th>Emergency</th>
+            <th>Area</th><th>Landmark</th><th>Time</th><th>Status</th><th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        <tr>
+            <td>@r.RequestId</td>
+            <td>@r.PatientName</td>
+            <td>@r.ContactPhone</td>
+            <td>@r.TypeName</td>
+            <td>@r.AreaName</td>
+            <td>@r.Landmark</td>
+            <td>@r.RequestedAt.ToString("dd MMM HH:mm")</td>
+            <td>@r.Status</td>
+            <td>
+                @if (r.Status == "Pending")
+                {
+                    <form asp-action="Accept" asp-route-id="@r.RequestId" method="post" class="d-inline">
+                        <select name="bedType" class="form-select form-select-sm d-inline w-auto">
+                            <option value="">Any bed</option>
+                            <option>General</option>
+                            <option>ICU</option>
+                            <option>Emergency</option>
+                        </select>
+                        <button class="btn btn-success btn-sm">Accept</button>
+                    </form>
+                    <form asp-action="Reject" asp-route-id="@r.RequestId" method="post" class="d-inline">
+                        <button class="btn btn-danger btn-sm">Reject</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
