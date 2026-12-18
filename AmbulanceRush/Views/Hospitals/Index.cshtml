@@ -1,0 +1,80 @@
+@model HospitalSearchViewModel
+@{ ViewData["Title"] = "Nearby Hospitals"; }
+
+<h2 class="mb-1">Find nearby hospitals</h2>
+<p class="text-muted">Demo data only. Choose the area of the emergency.</p>
+
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-warning">@ViewBag.Error</div>
+}
+
+<form method="get" asp-controller="Hospitals" asp-action="Index" class="row g-2 align-items-end mb-4">
+    <div class="col-12 col-md-5">
+        <label class="form-label fw-semibold" for="areaId">Area</label>
+        <select class="form-select" id="areaId" name="areaId" required>
+            <option value="">Select an area...</option>
+            @foreach (var a in Model.Areas)
+            {
+                <option value="@a.AreaId" selected="@(Model.SelectedAreaId == a.AreaId)">@a.AreaName</option>
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold" for="maxKm">Distance</label>
+        <select class="form-select" id="maxKm" name="maxKm">
+            <option value="" selected="@(Model.MaxKm == null)">Any distance</option>
+            @foreach (var km in new[] { 2, 5, 10 })
+            {
+                <option value="@km" selected="@(Model.MaxKm == km)">Within @km km</option>
+            }
+        </select>
+    </div>
+    <div class="col-12 col-md-3">
+        <button class="btn btn-primary w-100" type="submit">Search</button>
+    </div>
+</form>
+
+@if (Model.SelectedAreaId != null)
+{
+    @if (Model.Nearest != null)
+    {
+        <div class="alert alert-success">
+            Nearest hospital with a free bed: <strong>@Model.Nearest.Name</strong>
+            (@Model.Nearest.DistanceKm.ToString("0.0") km).
+        </div>
+    }
+    else if (Model.Hospitals.Count > 0)
+    {
+        <div class="alert alert-danger">No hospital in this list has a free bed right now.</div>
+    }
+    else if (ViewBag.Error == null)
+    {
+        <div class="alert alert-secondary">No hospitals found. Try a bigger distance.</div>
+    }
+
+    @foreach (var h in Model.Hospitals)
+    {
+        <div class="card p-3 mb-3 @(h.FreeBeds == 0 ? "opacity-50" : "")">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div>
+                    <h5 class="mb-1">@h.Name</h5>
+                    <div class="text-muted">
+                        📍 @h.AreaName &nbsp; 📏 @h.DistanceKm.ToString("0.0") km
+                        &nbsp; 🛏 Free beds: @h.FreeBeds &nbsp; 🚑 Ambulances free: @h.FreeAmbulances
+                        @if (!h.HasAmbulance) { <span class="badge bg-secondary">No ambulance</span> }
+                    </div>
+                </div>
+                @* Hand-off to Part 1 (Arfa): she reads hospitalId and saves the request. *@
+                @if (h.FreeBeds == 0)
+                {
+                    <button class="btn btn-danger" disabled>No beds</button>
+                }
+                else
+                {
+                    <a class="btn btn-danger" asp-controller="Home" asp-action="Emergency">Request Help</a>
+                }
+            </div>
+        </div>
+    }
+}

@@ -1,0 +1,134 @@
+@model AmbulanceRush.Models.ResultsPage
+@{
+    Layout = null;
+    var searching = Model.Area != "";
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ambulance Rush</title>
+    <style>
+        * { box-sizing:border-box; margin:0; padding:0; }
+        body { font-family:"Segoe UI",system-ui,sans-serif; background:#eef2f8; color:#1e293b; }
+        nav { background:#14274e; color:#fff; display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; padding:14px 5%; }
+        nav b { font-size:19px; }
+        nav a { color:#fff; text-decoration:none; margin-left:8px; padding:8px 14px; border-radius:20px; background:rgba(255,255,255,.12); font-size:14px; }
+        .hero { background:linear-gradient(135deg,#0f1f40,#1f5c99); color:#fff; padding:34px 20px 80px; text-align:center; }
+        .hero h1 { font-size:34px; } .hero p { color:#cfe0f5; margin-top:6px; }
+        main { max-width:860px; margin:-48px auto 30px; padding:0 18px; }
+        .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:20px; }
+        .stat { background:#fff; border-radius:16px; padding:18px; text-align:center; box-shadow:0 14px 30px -16px rgba(15,31,64,.4); }
+        .stat b { display:block; font-size:32px; color:#14274e; } .stat.red b { color:#dc2626; }
+        .stat span { font-size:13px; color:#64748b; }
+        .card { background:#fff; border-radius:16px; padding:18px 22px; margin-bottom:14px; display:flex; flex-wrap:wrap;
+                justify-content:space-between; align-items:center; gap:14px; border-left:6px solid #1f5c99;
+                box-shadow:0 10px 26px -14px rgba(15,31,64,.35); transition:.2s; }
+        .card:hover { transform:translateY(-3px); }
+        .card p { color:#64748b; margin-top:6px; }
+        .best { border-left-color:#16a34a; background:#f6fef9; }
+        .p1 { border-left-color:#dc2626; } .p2 { border-left-color:#ea580c; } .p3 { border-left-color:#ca8a04; }
+        .tag { background:#dcfce7; color:#166534; border-radius:20px; padding:3px 11px; font-size:12px; }
+        button, .action { display:inline-block; background:#d33a2c; color:#fff; border:0; border-radius:10px; padding:12px 20px; font-weight:700; cursor:pointer; text-decoration:none; }
+        .empty { background:#fff; border-radius:18px; text-align:center; padding:44px 20px; box-shadow:0 14px 30px -18px rgba(15,31,64,.4); }
+        .empty i { font-style:normal; font-size:54px; display:block; }
+        .empty h2 { color:#14274e; margin:10px 0 6px; } .empty p { color:#64748b; margin-bottom:22px; }
+        .info { background:#e7f6ec; color:#1e6b36; padding:14px; border-radius:12px; margin-bottom:18px; box-shadow:0 8px 20px -14px rgba(15,31,64,.4); }
+        .legend { text-align:center; font-size:13px; color:#64748b; margin-top:22px; }
+    </style>
+</head>
+<body>
+    <nav>
+        <b>🚑 Ambulance Rush</b>
+        <div>
+            <a asp-controller="Home" asp-action="Emergency">New emergency</a>
+            <a asp-controller="Home" asp-action="Emergency">New request</a>
+        </div>
+    </nav>
+    <div class="hero">
+        <h1>@(searching ? "Choose a hospital" : "Priority queue")</h1>
+        <p>@(searching ? Model.Type + " in " + Model.Area : "Most urgent emergencies are handled first.")</p>
+    </div>
+    <main>
+        @if (TempData["Info"] != null)
+        {
+            <div class="info">@TempData["Info"]</div>
+        }
+
+        @if (searching)
+        {            if (ViewBag.EtaSource != null)
+            {
+                <p style="margin:0 0 14px; font-size:13px; color:#64748b">⏱️ @ViewBag.EtaSource</p>
+            }
+            var rank = 0;
+            foreach (var h in Model.Hospitals)
+            {
+                rank++;
+                <div class="card @(rank == 1 ? "best" : "")">
+                    <div>
+                        <h3>@h.Name @if (rank == 1) { <span class="tag">Recommended</span> }</h3>
+                        <p>⏱️ @h.Minutes min &nbsp; 🛏️ @h.FreeBeds free beds &nbsp; ⭐ Score @h.Score.ToString("0.0")</p>
+                                                <p>🩺 @h.Specialty @if (h.Match) { <span class="tag">Specialty match</span> }</p>
+                    </div>
+                    <form asp-controller="Dispatch" asp-action="Reserve" method="post">
+                        <input type="hidden" name="HospitalId" value="@h.Id" />
+                        <input type="hidden" name="Type" value="@Model.Type" />
+                        <input type="hidden" name="Area" value="@Model.Area" />
+                        <input type="hidden" name="Phone" value="@Model.Phone" />
+                        <input type="hidden" name="Landmark" value="@Model.Landmark" />
+                        <button type="submit">Reserve bed</button>
+                    </form>
+                </div>
+            }
+            if (rank == 0)
+            {
+                <div class="empty"><i>🏥</i><h2>No free beds</h2><p>Call Rescue 1122 in a real emergency.</p></div>
+            }
+        }
+        else
+        {
+            <div class="stats">
+                <div class="stat"><b>@Model.Queue.Count</b><span>Waiting</span></div>
+                <div class="stat red"><b>@Model.Queue.Count(x => x.Priority == 1)</b><span>Critical</span></div>
+                <div class="stat"><b>@Model.Queue.Count(x => x.Mine)</b><span>My requests</span></div>
+            </div>
+            var position = 0;
+            foreach (var q in Model.Queue)
+            {
+                position++;
+                <div class="card p@(q.Priority)">
+                    <div>
+                        <h3>#@position &nbsp; @q.Type (priority @q.Priority)</h3>
+                        <p>📍 @q.Area → 🏥 @q.Hospital &nbsp; 🕒 @q.RequestedAt.ToString("hh:mm tt")</p>
+                    </div>
+                                       @if (q.Mine)
+                    {
+                        <div style="display:flex; gap:8px; align-items:center">
+                            <a asp-controller="Dispatch" asp-action="Track" asp-route-requestId="@q.RequestId"
+                               style="padding:9px 14px; border-radius:10px; background:#1f4e79; color:#fff; font-weight:700; text-decoration:none">🗺️ Track ambulance</a>
+                            <form asp-controller="Dispatch" asp-action="Cancel" method="post">
+                                <input type="hidden" name="RequestId" value="@q.RequestId" />
+                                <button type="submit">Cancel</button>
+                            </form>
+                        </div>
+                    }
+                </div>
+            }
+            if (position == 0)
+            {
+                <div class="empty">
+                    <i>🚑</i>
+                    <h2>No waiting requests</h2>
+                    <p>When you reserve a bed, your request will appear here.</p>
+                    <a class="action" asp-controller="Home" asp-action="Emergency">Report an emergency</a>
+                </div>
+            }
+        }
+        @if (!searching)
+        {
+            <p class="legend">🔴 Heart Attack &nbsp; 🟠 Accident &nbsp; 🟡 Fire Injury</p>
+        }
+    </main>
+</body>
+</html>
