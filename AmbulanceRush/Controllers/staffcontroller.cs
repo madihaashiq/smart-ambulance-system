@@ -65,4 +65,39 @@ public class StaffController : Controller
         TempData[result.Ok ? "Message" : "Error"] = result.Message;
         return RedirectToAction(nameof(Dashboard));
     }
+
+    // ---- Update beds ----
+
+    public IActionResult Beds()
+    {
+        var hospitalId = _beds.GetHospitalIdForStaff(UserId);
+        if (hospitalId == null)
+            return Content("Your account is not linked to a hospital.");
+
+        return View(_beds.GetBeds(hospitalId.Value));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult AddBed(string? bedNumber, string? bedType)
+    {
+        var hospitalId = _beds.GetHospitalIdForStaff(UserId);
+        if (hospitalId == null) return Forbid();
+
+        var result = _beds.AddBed(hospitalId.Value, bedNumber, bedType);
+
+        TempData[result.Ok ? "Message" : "Error"] = result.Message;
+        return RedirectToAction(nameof(Beds));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult DeleteBed(int id)
+    {
+        var hospitalId = _beds.GetHospitalIdForStaff(UserId);
+        if (hospitalId == null) return Forbid();
+
+        var result = _beds.DeleteBed(hospitalId.Value, id);
+
+        TempData[result.Ok ? "Message" : "Error"] = result.Message;
+        return RedirectToAction(nameof(Beds));
+    }
 }

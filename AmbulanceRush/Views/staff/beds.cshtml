@@ -1,0 +1,59 @@
+@model List<AmbulanceRush.Models.Bed>
+@{
+    ViewData["Title"] = "Update beds";
+}
+
+<h2>Update beds</h2>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
+
+<h5>Add a bed</h5>
+<form asp-action="AddBed" method="post" class="row g-2 mb-4">
+    <div class="col-auto">
+        <input name="bedNumber" class="form-control" placeholder="Bed number, e.g. C-6" maxlength="20" required />
+    </div>
+    <div class="col-auto">
+        <select name="bedType" class="form-select">
+            <option>General</option>
+            <option>ICU</option>
+            <option>Emergency</option>
+        </select>
+    </div>
+    <div class="col-auto">
+        <button class="btn btn-primary">Add bed</button>
+    </div>
+</form>
+
+<table class="table table-striped w-auto">
+    <thead>
+        <tr><th>Bed</th><th>Type</th><th>Status</th><th>Action</th></tr>
+    </thead>
+    <tbody>
+    @foreach (var b in Model)
+    {
+        <tr>
+            <td>@b.BedNumber</td>
+            <td>@b.BedType</td>
+            <td>@b.Status</td>
+            <td>
+                @if (b.Status == "Available")
+                {
+                    <form asp-action="DeleteBed" asp-route-id="@b.BedId" method="post" class="d-inline"
+                          onsubmit="return confirm('Delete bed @b.BedNumber?');">
+                        <button class="btn btn-outline-danger btn-sm">Delete</button>
+                    </form>
+                }
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<p><a asp-action="Dashboard">Back to dashboard</a></p>

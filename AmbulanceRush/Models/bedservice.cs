@@ -144,6 +144,48 @@ public class BedService
         }
     }
 
+    // ---- Update beds ----
+
+    private static readonly string[] BedTypes = { "General", "ICU", "Emergency" };
+
+    public ServiceResult AddBed(int hospitalId, string? bedNumber, string? bedType)
+    {
+        bedNumber = bedNumber?.Trim();
+        if (string.IsNullOrEmpty(bedNumber) || bedNumber.Length > 20)
+            return new ServiceResult(false, "Enter a bed number (up to 20 characters).");
+        if (bedType == null || !BedTypes.Contains(bedType))
+            return new ServiceResult(false, "Choose a valid bed type.");
+
+        try
+        {
+            _db.Execute(
+                "INSERT INTO Beds (HospitalId, BedNumber, BedType) VALUES (@h, @n, @t)",
+                new SqlParameter("@h", hospitalId),
+                new SqlParameter("@n", bedNumber),
+                new SqlParameter("@t", bedType));
+            return new ServiceResult(true, "Bed " + bedNumber + " added.");
+        }
+        catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
+        {
+            return new ServiceResult(false, "A bed with this number already exists.");
+        }
+    }
+
+    // Only a free bed that has never been used by a request can be deleted
+    public ServiceResult DeleteBed(int hospitalId, int bedId)
+    {
+        var rows = _db.Execute(@"
+            DELETE FROM Beds
+            WHERE BedId = @b AND HospitalId = @h AND Status = 'Available'
+              AND NOT EXISTS (SELECT 1 FROM BedReservations WHERE BedId = @b)",
+            new SqlParameter("@b", bedId),
+            new SqlParameter("@h", hospitalId));
+
+        return rows > 0
+            ? new ServiceResult(true, "Bed deleted.")
+            : new ServiceResult(false, "Only an available bed with no reservation history can be deleted.");
+    }
+
     // Our own errors (50001 to 50005) have readable messages; hide anything else
     private static string FriendlyMessage(SqlException ex)
     {
