@@ -1,0 +1,80 @@
+@model AdminDashboardViewModel
+@{ ViewData["Title"] = "Admin Dashboard"; }
+
+<h2 class="mb-1">Admin dashboard</h2>
+<p class="text-muted">Demo data only. Reports come from the database views.</p>
+
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-warning">@ViewBag.Error</div>
+}
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+        <div class="text-muted small">Users</div><div class="fs-2 fw-bold">@Model.Users.Count</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+        <div class="text-muted small">Hospitals</div><div class="fs-2 fw-bold">@Model.Hospitals.Count</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+        <div class="text-muted small">Bed occupancy (city)</div><div class="fs-2 fw-bold">@Model.OverallBedOccupancy.ToString("0.0")%</div></div></div>
+    <div class="col-6 col-lg-3"><div class="card p-3 h-100">
+        <div class="text-muted small">Avg response time</div>
+        <div class="fs-2 fw-bold">@(Model.OverallAvgResponse == null ? "No data" : Model.OverallAvgResponse.Value.ToString("0.0") + " min")</div></div></div>
+</div>
+
+<h4 class="mb-2">Hospitals</h4>
+<div class="card mb-4"><div class="table-responsive">
+<table class="table table-sm align-middle mb-0">
+    <thead><tr><th>Hospital</th><th>Area</th><th>Beds busy / total</th><th style="min-width:150px">Bed occupancy</th><th>Ambulances in use</th><th>Response</th></tr></thead>
+    <tbody>
+    @foreach (var h in Model.Hospitals)
+    {
+        <tr>
+            <td>@h.Name</td>
+            <td>@h.AreaName</td>
+            <td>@h.BusyBeds / @h.TotalBeds</td>
+            <td>
+                <div class="progress" role="progressbar" aria-label="Bed occupancy" style="height:10px">
+                    <div class="progress-bar @(h.OccupancyPercent >= 100 ? "bg-danger" : h.OccupancyPercent >= 70 ? "bg-warning" : "bg-success")" style="width:@((int)h.OccupancyPercent)%"></div>
+                </div>
+                <small class="text-muted">@h.OccupancyPercent.ToString("0.0")%</small>
+            </td>
+            <td>@h.AmbulancesInUse / @h.TotalAmbulances</td>
+            <td>@(h.AvgResponseMinutes == null ? "-" : h.AvgResponseMinutes.Value.ToString("0.0") + " min")</td>
+        </tr>
+    }
+    </tbody>
+</table></div></div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <h4 class="mb-2">Users</h4>
+        <p class="small text-muted mb-2">
+            @foreach (var kv in Model.UsersByRole) { <span class="badge bg-secondary me-1">@kv.Key: @kv.Value</span> }
+        </p>
+        <div class="card"><div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Verified</th></tr></thead>
+            <tbody>
+            @foreach (var u in Model.Users)
+            {
+                <tr><td>@u.FullName</td><td>@u.Email</td><td>@u.Role</td><td>@(u.IsVerified ? "Yes" : "No")</td></tr>
+            }
+            </tbody>
+        </table></div></div>
+    </div>
+    <div class="col-lg-5">
+        <h4 class="mb-2">Requests per day</h4>
+        <p class="small text-muted mb-2">Total requests: <strong>@Model.TotalRequests</strong></p>
+        <div class="card"><div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Date</th><th>Requests</th></tr></thead>
+            <tbody>
+            @foreach (var d in Model.RequestsPerDay)
+            {
+                <tr><td>@d.RequestDate.ToString("dd MMM yyyy")</td><td>@d.Requests</td></tr>
+            }
+            @if (Model.RequestsPerDay.Count == 0) { <tr><td colspan="2" class="text-muted">No requests yet.</td></tr> }
+            </tbody>
+        </table></div></div>
+    </div>
+</div>
