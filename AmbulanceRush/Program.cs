@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<Db>();
+builder.Services.AddScoped<AmbulanceRush.Services.BedService>();
 builder.Services.AddSingleton<IHospitalRepository, HospitalRepository>();
 builder.Services.AddSingleton<RealHospitalImporter>();
 
@@ -36,8 +37,6 @@ app.UseAuthorization();
 
 app.MapControllerRoute(
     name: "default",
-    
     pattern: "{controller=Home}/{action=Index}/{id?}");
 
 app.Run();
-
