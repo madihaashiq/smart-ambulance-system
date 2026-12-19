@@ -1,0 +1,32 @@
+@model List<AmbulanceRush.Controllers.BedOccupancyRow>
+@{
+    ViewData["Title"] = "Bed occupancy report";
+}
+
+<h2>Bed occupancy report</h2>
+<p class="text-muted">Busy beds are those that are reserved or occupied.</p>
+
+<table class="table table-striped w-auto">
+    <thead>
+        <tr><th>Hospital</th><th>Total beds</th><th>Busy beds</th><th>Occupancy</th><th></th></tr>
+    </thead>
+    <tbody>
+    @foreach (var r in Model)
+    {
+        var pct = (int)(r.OccupancyPercent ?? 0);
+        <tr>
+            <td>@r.Hospital</td>
+            <td>@r.TotalBeds</td>
+            <td>@r.BusyBeds</td>
+            <td>@(r.OccupancyPercent == null ? "No beds" : r.OccupancyPercent + "%")</td>
+            <td style="width:180px">
+                <div class="progress">
+                    <div class="progress-bar" style="width:@(pct)%"></div>
+                </div>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>
+
+<p><a asp-controller="Staff" asp-action="Dashboard">Back to dashboard</a></p>
