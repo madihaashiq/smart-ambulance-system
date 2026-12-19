@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace AmbulanceRush.Controllers;
 
 [Authorize(Roles = "HospitalStaff")]
-public class StaffController : Controller
+public partial class StaffController : Controller
 {
     private readonly BedService _beds;
 

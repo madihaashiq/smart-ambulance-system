@@ -1,9 +1,20 @@
 @model AmbulanceRush.Models.RequestRow
+@inject AmbulanceRush.Services.BedService BedSvc
 @{
     ViewData["Title"] = "Request details";
+    var contactedAt = BedSvc.GetContactedAt(Model.RequestId);
 }
 
 <h2>Request #@Model.RequestId</h2>
+
+@if (TempData["Message"] != null)
+{
+    <div class="alert alert-success">@TempData["Message"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="alert alert-danger">@TempData["Error"]</div>
+}
 
 <table class="table table-bordered w-auto">
     <tr><th>Patient</th><td>@Model.PatientName</td></tr>
@@ -13,6 +24,21 @@
     <tr><th>Landmark</th><td>@Model.Landmark</td></tr>
     <tr><th>Requested at</th><td>@Model.RequestedAt.ToString("dd MMM yyyy HH:mm")</td></tr>
     <tr><th>Status</th><td>@Model.Status</td></tr>
+    <tr>
+        <th>Patient contacted</th>
+        <td>
+            @if (contactedAt != null)
+            {
+                <span>Yes, at @contactedAt.Value.ToString("dd MMM HH:mm")</span>
+            }
+            else
+            {
+                <form asp-action="MarkContacted" asp-route-id="@Model.RequestId" method="post" class="d-inline">
+                    <button class="btn btn-outline-primary btn-sm">Mark as contacted</button>
+                </form>
+            }
+        </td>
+    </tr>
 </table>
 
 @if (Model.Status == "Pending")

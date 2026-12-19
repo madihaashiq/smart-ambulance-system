@@ -6,7 +6,7 @@ namespace AmbulanceRush.Services;
 
 public record ServiceResult(bool Ok, string Message);
 
-public class BedService
+public partial class BedService
 {
     private readonly Db _db;
 
