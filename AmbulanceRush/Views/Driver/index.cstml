@@ -1,0 +1,77 @@
+@model DriverPageViewModel
+@{
+    ViewData["Title"] = "Driver";
+    string? nextStatus = Model.CurrentTrip?.Status switch { "Dispatched" => "AtPatient", "AtPatient" => "ToHospital", "ToHospital" => "Completed", _ => null };
+    string nextLabel = nextStatus switch { "AtPatient" => "I reached the patient", "ToHospital" => "Patient on board, going to hospital", "Completed" => "Arrived at hospital, patient handed over", _ => "" };
+    int step = Model.CurrentTrip?.Status switch { "Dispatched" => 1, "AtPatient" => 2, "ToHospital" => 3, _ => 0 };
+}
+
+<h2 class="mb-1">Driver @(Model.DriverName != "" ? "· " + Model.DriverName : "")</h2>
+<p class="text-muted">Demo data only. @(Model.PlateNo != "" ? "Ambulance " + Model.PlateNo + "." : "")</p>
+
+@if (ViewBag.Error != null) { <div class="alert alert-warning">@ViewBag.Error</div> }
+@if (TempData["Message"] != null) { <div class="alert alert-success">@TempData["Message"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+@if (Model.DemoMode)
+{
+    <form method="get" asp-controller="Driver" asp-action="Index" class="row g-2 align-items-end mb-4">
+        <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold" for="driverId">Demo mode: you are not logged in. Choose a driver</label>
+            <select class="form-select" id="driverId" name="driverId" required>
+                <option value="">Select a driver...</option>
+                @foreach (var d in Model.Drivers)
+                {
+                    <option value="@d.DriverId" selected="@(Model.DriverId == d.DriverId)">@d.Name (@d.PlateNo)</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-3"><button class="btn btn-primary w-100" type="submit">Open</button></div>
+    </form>
+}
+
+@if (Model.DriverId != null)
+{
+    @if (Model.CurrentTrip == null)
+    {
+        <div class="alert alert-secondary">No trip assigned. When the hospital sends your ambulance it appears here (this page refreshes every 15 seconds).</div>
+    }
+    else
+    {
+        var t = Model.CurrentTrip;
+        <div class="card p-3 mb-4">
+            <h5 class="mb-2">Current trip: @t.EmergencyType</h5>
+            <div class="progress mb-3" style="height:10px" role="progressbar" aria-label="Trip progress">
+                <div class="progress-bar bg-danger" style="width:@(step * 33)%"></div>
+            </div>
+            <div class="small text-muted mb-3">Step @step of 3 · Now: @(t.Status switch { "Dispatched" => "Going to the patient", "AtPatient" => "At the patient", _ => "Going to the hospital" })</div>
+            <div><strong>Patient:</strong> @t.PatientName · @t.Phone</div>
+            <div><strong>Pick-up:</strong> @t.AreaName @(string.IsNullOrEmpty(t.Landmark) ? "" : "· " + t.Landmark)</div>
+            <div class="mb-3"><strong>Take to:</strong> @t.HospitalName</div>
+            <form method="post" asp-controller="Driver" asp-action="UpdateStatus">
+                <input type="hidden" name="tripId" value="@t.TripId" />
+                <input type="hidden" name="newStatus" value="@nextStatus" />
+                <input type="hidden" name="driverId" value="@Model.DriverId" />
+                <button class="btn btn-danger btn-lg w-100" type="submit">@nextLabel</button>
+            </form>
+        </div>
+    }
+
+    <h5 class="mb-2">Recent finished trips</h5>
+    @if (Model.History.Count == 0) { <p class="text-muted">None yet.</p> }
+    else
+    {
+        <div class="card"><div class="table-responsive"><table class="table table-sm mb-0">
+            <thead><tr><th>Patient</th><th>Type</th><th>Hospital</th><th>Finished</th></tr></thead>
+            <tbody>
+            @foreach (var h in Model.History)
+            {
+                <tr><td>@h.PatientName</td><td>@h.EmergencyType</td><td>@h.HospitalName</td><td>@(h.EndTime?.ToString("dd MMM HH:mm"))</td></tr>
+            }
+            </tbody></table></div></div>
+    }
+}
+
+@section Scripts {
+  <script>setTimeout(function () { location.reload(); }, 15000);</script>
+}

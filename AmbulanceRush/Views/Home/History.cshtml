@@ -1,0 +1,38 @@
+@model List<AmbulanceRush.Controllers.MyRequestRow>
+@{ ViewData["Title"] = "My requests"; }
+
+<h2 class="mb-3">My requests</h2>
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-info">You have not made any emergency request yet.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead><tr><th>#</th><th>Type</th><th>Area</th><th>Hospital</th><th>Status</th><th>Time</th></tr></thead>
+            <tbody>
+            @foreach (var r in Model)
+            {
+                var badge = r.Status switch
+                {
+                    "Admitted" => "bg-success",
+                    "Accepted" or "AmbulanceOnTheWay" => "bg-primary",
+                    "Rejected" or "Cancelled" or "NoResponse" => "bg-secondary",
+                    _ => "bg-warning text-dark"
+                };
+                <tr>
+                    <td>@r.RequestId</td>
+                    <td>@r.Type</td>
+                    <td>@r.Area</td>
+                    <td>@r.Hospital</td>
+                    <td><span class="badge @badge">@r.Status</span></td>
+                    <td>@r.RequestedAt.ToString("dd MMM yyyy, HH:mm")</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+<a asp-controller="Home" asp-action="Emergency" class="btn btn-danger">New emergency request</a>

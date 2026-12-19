@@ -1,0 +1,110 @@
+@model StaffDashboardViewModel
+@{ ViewData["Title"] = "Hospital Dashboard"; }
+
+<h2 class="mb-1">Hospital dashboard @(Model.HospitalName != "" ? "· " + Model.HospitalName : "")</h2>
+<p class="text-muted">Demo data only. New requests wait here until the hospital confirms them.</p>
+
+@if (ViewBag.Error != null) { <div class="alert alert-warning">@ViewBag.Error</div> }
+@if (TempData["Message"] != null) { <div class="alert alert-success">@TempData["Message"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+@if (Model.DemoMode)
+{
+    <form method="get" asp-controller="Staff" asp-action="Index" class="row g-2 align-items-end mb-4">
+        <div class="col-12 col-md-6">
+            <label class="form-label fw-semibold" for="hospitalId">Demo mode: you are not logged in. Choose a hospital</label>
+            <select class="form-select" id="hospitalId" name="hospitalId" required>
+                <option value="">Select a hospital...</option>
+                @foreach (var h in Model.Hospitals)
+                {
+                    <option value="@h.HospitalId" selected="@(Model.HospitalId == h.HospitalId)">@h.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-3"><button class="btn btn-primary w-100" type="submit">Open</button></div>
+    </form>
+}
+
+@if (Model.HospitalId != null)
+{
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="text-muted small">New requests</div><div class="fs-2 fw-bold">@Model.Pending.Count</div></div></div>
+        <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="text-muted small">In progress</div><div class="fs-2 fw-bold">@Model.InProgress.Count</div></div></div>
+        <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="text-muted small">Free beds</div><div class="fs-2 fw-bold">@Model.FreeBeds</div></div></div>
+        <div class="col-6 col-lg-3"><div class="card p-3 h-100"><div class="text-muted small">Free ambulances</div><div class="fs-2 fw-bold">@Model.FreeAmbulances</div></div></div>
+    </div>
+
+    <h4 class="mb-2">New requests</h4>
+    @if (Model.Pending.Count == 0) { <p class="text-muted">No new requests. This page refreshes every 15 seconds.</p> }
+    @foreach (var r in Model.Pending)
+    {
+        <div class="card p-3 mb-3">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                    <h5 class="mb-1">@r.EmergencyType <span class="badge bg-danger">Pending</span></h5>
+                    <div>@r.PatientName · @r.Phone</div>
+                    <div class="text-muted small">📍 @r.AreaName @(string.IsNullOrEmpty(r.Landmark) ? "" : "· " + r.Landmark) · @r.RequestedAt.ToString("HH:mm")</div>
+                </div>
+                <div class="d-flex gap-2 align-items-start">
+                    <form method="post" asp-controller="Staff" asp-action="Accept">
+                        <input type="hidden" name="requestId" value="@r.RequestId" />
+                        <input type="hidden" name="hospitalId" value="@Model.HospitalId" />
+                        <button class="btn btn-success" type="submit" @(Model.FreeBeds == 0 ? "disabled" : "")>Accept and reserve bed</button>
+                    </form>
+                    <form method="post" asp-controller="Staff" asp-action="Reject">
+                        <input type="hidden" name="requestId" value="@r.RequestId" />
+                        <input type="hidden" name="hospitalId" value="@Model.HospitalId" />
+                        <button class="btn btn-outline-danger" type="submit">Reject</button>
+                    </form>
+                </div>
+            </div>
+            @if (Model.FreeBeds == 0) { <div class="text-danger small mt-2">No free bed: you can only reject.</div> }
+        </div>
+    }
+
+    <h4 class="mt-4 mb-2">In progress</h4>
+    @if (Model.InProgress.Count == 0) { <p class="text-muted">Nothing in progress.</p> }
+    @foreach (var r in Model.InProgress)
+    {
+        <div class="card p-3 mb-3">
+            <div class="d-flex justify-content-between flex-wrap gap-2">
+                <div>
+                    <h5 class="mb-1">@r.EmergencyType
+                        <span class="badge @(r.Status == "Accepted" ? "bg-warning text-dark" : "bg-primary")">@(r.Status == "Accepted" ? "Bed reserved" : "Ambulance on the way")</span></h5>
+                    <div>@r.PatientName · @r.Phone</div>
+                    <div class="text-muted small">📍 @r.AreaName · 🛏 Bed @r.BedNumber
+                        @if (r.PlateNo != null) { <text> · 🚑 @r.PlateNo (@r.TripStatus)</text> }</div>
+                </div>
+                @if (r.Status == "Accepted")
+                {
+                    <form method="post" asp-controller="Staff" asp-action="SendAmbulance">
+                        <input type="hidden" name="requestId" value="@r.RequestId" />
+                        <input type="hidden" name="hospitalId" value="@Model.HospitalId" />
+                        <button class="btn btn-danger" type="submit" @(Model.FreeAmbulances == 0 ? "disabled" : "")>🚑 Send ambulance</button>
+                    </form>
+                }
+            </div>
+            @if (r.Status == "Accepted" && Model.FreeAmbulances == 0) { <div class="text-danger small mt-2">No free ambulance right now.</div> }
+        </div>
+    }
+
+    <h4 class="mt-4 mb-2">Admitted patients</h4>
+    @if (Model.Admitted.Count == 0) { <p class="text-muted">No admitted patients.</p> }
+    @foreach (var r in Model.Admitted)
+    {
+        <div class="card p-3 mb-3">
+            <div class="d-flex justify-content-between flex-wrap gap-2 align-items-center">
+                <div><strong>@r.PatientName</strong> · Bed @r.BedNumber <span class="text-muted small">(@r.EmergencyType)</span></div>
+                <form method="post" asp-controller="Staff" asp-action="Discharge">
+                    <input type="hidden" name="requestId" value="@r.RequestId" />
+                    <input type="hidden" name="hospitalId" value="@Model.HospitalId" />
+                    <button class="btn btn-outline-secondary" type="submit">Discharge</button>
+                </form>
+            </div>
+        </div>
+    }
+}
+
+@section Scripts {
+  <script>setTimeout(function () { location.reload(); }, 15000);</script>
+}

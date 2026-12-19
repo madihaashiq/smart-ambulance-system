@@ -14,11 +14,9 @@ public class DispatchController : Controller
     private readonly IHospitalRepository _hospitals;
     public DispatchController(Db db, IHospitalRepository hospitals) { _db = db; _hospitals = hospitals; }
 
-
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     // Step 1: show the best hospitals for this area
-        // Step 1: show the best hospitals for this area
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Find(string Type, string Area, string Phone, string? Landmark)
     {
@@ -35,7 +33,6 @@ public class DispatchController : Controller
         var area = _hospitals.GetArea(areaId)!;
         var real = RealMinutes(area.Lat, area.Lng, open.Select(h => (h.Id, h.Lat, h.Lng)).ToList());
         ViewBag.EtaSource = real.Count > 0 ? "Travel time by real roads (OpenStreetMap, no traffic)" : "Demo travel times";
-        
 
         var page = new ResultsPage
         {
@@ -83,6 +80,7 @@ public class DispatchController : Controller
         }
         return result;
     }
+
     // Step 2: hold one bed and save the request, both or nothing
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Reserve(int HospitalId, string Type, string Area, string Phone, string? Landmark)
@@ -125,8 +123,25 @@ public class DispatchController : Controller
             new SqlParameter("@r", requestId!), new SqlParameter("@b", bed)).ExecuteNonQuery();
 
         tx.Commit();
-                        TempData["Info"] = "Bed reserved. Press Track ambulance to see it on the map (demo).";
+        TempData["Info"] = "Bed reserved. Press Track ambulance to see it on the map (demo).";
         return RedirectToAction("Status");
+    }
+
+    // My requests (history of the logged-in patient)
+    public IActionResult History()
+    {
+        var rows = _db.Query(
+            @"SELECT r.RequestId, t.TypeName, a.AreaName, h.Name, r.Status, r.RequestedAt
+              FROM EmergencyRequests r
+              JOIN EmergencyTypes t ON t.TypeId = r.TypeId
+              JOIN Areas a ON a.AreaId = r.AreaId
+              JOIN Hospitals h ON h.HospitalId = r.HospitalId
+              WHERE r.UserId = @u
+              ORDER BY r.RequestedAt DESC",
+            r => new MyRequestRow(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3),
+                                  r.GetString(4), r.GetDateTime(5)),
+            new SqlParameter("@u", UserId));
+        return View("~/Views/Home/History.cshtml", rows);
     }
 
     // Priority queue: most urgent first, then the earlier request
@@ -149,6 +164,7 @@ public class DispatchController : Controller
         };
         return View("~/Views/Home/Results.cshtml", page);
     }
+
     // Open the tracking map for one of my own requests
     public IActionResult Track(int requestId)
     {
@@ -159,6 +175,7 @@ public class DispatchController : Controller
         if (row == default) return RedirectToAction("Status");
         return RedirectToAction("Index", "Map", new { hospitalId = row.Hospital, areaId = row.Area });
     }
+
     // Cancel your own request and free the bed
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Cancel(int RequestId)
@@ -178,5 +195,7 @@ public class DispatchController : Controller
         return RedirectToAction("Status");
     }
 
-        private int AreaId(string? name) => _hospitals.FindAreaId(name);
+    private int AreaId(string? name) => _hospitals.FindAreaId(name);
 }
+
+public record MyRequestRow(int RequestId, string Type, string Area, string Hospital, string Status, DateTime RequestedAt);
