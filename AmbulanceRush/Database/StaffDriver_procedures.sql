@@ -188,3 +188,4 @@ BEGIN
     INSERT INTO StatusLog (RequestId, ChangedBy, Status) VALUES (@RequestId, @UserId, 'Discharged');
     COMMIT TRANSACTION;
 END
+Go

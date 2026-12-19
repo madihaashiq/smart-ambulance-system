@@ -12,36 +12,54 @@ public class DispatchController : Controller
 {
     private readonly Db _db;
     private readonly IHospitalRepository _hospitals;
-    public DispatchController(Db db, IHospitalRepository hospitals) { _db = db; _hospitals = hospitals; }
+    private readonly RealHospitalImporter _real;
+    public DispatchController(Db db, IHospitalRepository hospitals, RealHospitalImporter real)
+    { _db = db; _hospitals = hospitals; _real = real; }
 
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     // Step 1: show the best hospitals for this area
     [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult Find(string Type, string Area, string Phone, string? Landmark)
+    public IActionResult Find(string Type, string Area, string Phone, string? Landmark, double? Lat, double? Lng, string? Nearby)
     {
         var areaId = AreaId(Area);
         if (areaId == 0) return RedirectToAction("Emergency", "Home");
 
         var times = new RoadMap(_hospitals.GetRoads()).ShortestTimes(areaId);   // demo minutes (fallback)
-        var hospitals = _hospitals.GetHospitals();
         var needed = EmergencyCase.Create(Type).NeededSpecialty;
-
-        var open = hospitals.Where(h => h.FreeBeds > 0 && times.ContainsKey(h.AreaId)).ToList();
-
-        // real road time from the patient's area to each hospital (OSRM); empty if not reachable
         var area = _hospitals.GetArea(areaId)!;
-        var real = RealMinutes(area.Lat, area.Lng, open.Select(h => (h.Id, h.Lat, h.Lng)).ToList());
-        ViewBag.EtaSource = real.Count > 0 ? "Travel time by real roads (OpenStreetMap, no traffic)" : "Demo travel times";
+
+        // Real mode: the user shared the location, so we show the REAL hospitals around the user
+        var realIds = (Lat != null && Lng != null) ? _real.Import(Nearby) : new List<int>();
+        bool realMode = realIds.Count > 0;
+        double fromLat = realMode ? Lat!.Value : area.Lat;
+        double fromLng = realMode ? Lng!.Value : area.Lng;
+
+        var hospitals = _hospitals.GetHospitals();
+        var open = (realMode
+                ? hospitals.Where(h => realIds.Contains(h.Id))
+                : hospitals.Where(h => times.ContainsKey(h.AreaId)))
+            .Where(h => h.FreeBeds > 0).ToList();
+
+        // real road time from the patient to each hospital (OSRM); empty if not reachable
+        var real = RealMinutes(fromLat, fromLng, open.Select(h => (h.Id, h.Lat, h.Lng)).ToList());
+        ViewBag.EtaSource = real.Count > 0 ? "Travel time by real roads (OpenStreetMap, no traffic)"
+                          : realMode ? "Travel time estimated from distance" : "Demo travel times";
+        ViewBag.RealMode = realMode;
+
+        int Fallback(HospitalRow h) => realMode
+            ? Math.Max(1, (int)Math.Ceiling(RealHospitalImporter.Km(fromLat, fromLng, h.Lat, h.Lng) * 2))
+            : times[h.AreaId];
 
         var page = new ResultsPage
         {
             Type = Type, Area = Area, Phone = Phone, Landmark = Landmark,
             Hospitals = open
                 .Select(h => new HospitalOption(h.Id, h.Name,
-                    real.TryGetValue(h.Id, out var m) ? m : times[h.AreaId],
+                    real.TryGetValue(h.Id, out var m) ? m : Fallback(h),
                     h.FreeBeds, h.Specialty, h.Specialty == needed))
                 .OrderBy(h => h.Score)
+                .Take(6)
                 .ToList()
         };
         return View("~/Views/Home/Results.cshtml", page);

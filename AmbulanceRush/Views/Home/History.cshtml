@@ -1,38 +1,110 @@
 @model List<AmbulanceRush.Controllers.MyRequestRow>
-@{ ViewData["Title"] = "My requests"; }
+@{
+    ViewData["Title"] = "My requests";
+    var steps = new[] { "Requested", "Accepted", "Ambulance on the way", "Admitted" };
+    int Step(string s) => s switch { "Pending" => 0, "Accepted" => 1, "AmbulanceOnTheWay" => 2, "Admitted" => 3, _ => -1 };
+    int active = Model.Count(r => Step(r.Status) >= 0 && r.Status != "Admitted");
+    int done = Model.Count(r => r.Status == "Admitted");
+    string Icon(string t) => t switch { "Heart Attack" => "🫀", "Accident" => "🚗", "Fire Injury" => "🔥", "Stroke" => "🧠", _ => "🚑" };
+}
 
-<h2 class="mb-3">My requests</h2>
+<style>
+    .mr-hero { background: linear-gradient(120deg, #0a193c, #1d4ed8); color: #fff; border-radius: 18px; padding: 28px 30px; margin-bottom: 22px; display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between; align-items: center; }
+    .mr-hero h2 { margin: 0 0 4px; font-weight: 700; color: #fff; }
+    .mr-hero p { margin: 0; opacity: .85; }
+    .mr-stats { display: flex; gap: 12px; flex-wrap: wrap; }
+    .mr-stat { background: rgba(255,255,255,.15); border-radius: 12px; padding: 10px 18px; text-align: center; min-width: 90px; }
+    .mr-stat b { display: block; font-size: 24px; }
+    .mr-stat span { font-size: 12px; opacity: .85; }
+    .mr-card { background: #fff; border-radius: 16px; padding: 20px 22px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(15,23,42,.08); border-left: 5px solid #94a3b8; }
+    .mr-card.s-active { border-left-color: #2563eb; }
+    .mr-card.s-done { border-left-color: #16a34a; }
+    .mr-card.s-bad { border-left-color: #94a3b8; opacity: .85; }
+    .mr-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+    .mr-title { display: flex; align-items: center; gap: 12px; }
+    .mr-icon { width: 46px; height: 46px; border-radius: 12px; background: #fef2f2; display: flex; align-items: center; justify-content: center; font-size: 24px; }
+    .mr-title h5 { margin: 0; font-weight: 700; color: #0f172a; }
+    .mr-title small { color: #64748b; }
+    .mr-badge { padding: 6px 14px; border-radius: 30px; font-size: 13px; font-weight: 700; }
+    .b-pending { background: #fef3c7; color: #92400e; }
+    .b-active { background: #dbeafe; color: #1e40af; }
+    .b-done { background: #dcfce7; color: #166534; }
+    .b-bad { background: #e2e8f0; color: #475569; }
+    .mr-info { display: flex; flex-wrap: wrap; gap: 24px; margin: 14px 0 4px; color: #334155; font-size: 14px; }
+    .mr-info span b { color: #0f172a; }
+    .mr-steps { display: flex; margin-top: 16px; }
+    .mr-step { flex: 1; text-align: center; position: relative; font-size: 12px; color: #94a3b8; }
+    .mr-step::before { content: ""; position: absolute; top: 11px; left: -50%; width: 100%; height: 3px; background: #e2e8f0; z-index: 0; }
+    .mr-step:first-child::before { display: none; }
+    .mr-dot { position: relative; z-index: 1; width: 24px; height: 24px; border-radius: 50%; background: #e2e8f0; margin: 0 auto 6px; line-height: 24px; color: #fff; font-size: 12px; font-weight: 700; }
+    .mr-step.on { color: #0f172a; font-weight: 600; }
+    .mr-step.on .mr-dot { background: #2563eb; }
+    .mr-step.on::before { background: #2563eb; }
+    .mr-card.s-done .mr-step.on .mr-dot, .mr-card.s-done .mr-step.on::before { background: #16a34a; }
+    .mr-empty { background: #fff; border-radius: 16px; padding: 50px 20px; text-align: center; box-shadow: 0 4px 16px rgba(15,23,42,.08); }
+    .mr-empty .big { font-size: 48px; }
+    @@media (max-width: 576px) { .mr-step { font-size: 10px; } }
+</style>
+
+<div class="mr-hero">
+    <div>
+        <h2>My requests</h2>
+        <p>All your emergency requests and where they are now.</p>
+    </div>
+    <div class="mr-stats">
+        <div class="mr-stat"><b>@Model.Count</b><span>Total</span></div>
+        <div class="mr-stat"><b>@active</b><span>Active</span></div>
+        <div class="mr-stat"><b>@done</b><span>Admitted</span></div>
+    </div>
+</div>
 
 @if (Model.Count == 0)
 {
-    <div class="alert alert-info">You have not made any emergency request yet.</div>
+    <div class="mr-empty">
+        <div class="big">🚑</div>
+        <h4 class="mt-2">No requests yet</h4>
+        <p class="text-muted">When you report an emergency, it will show up here.</p>
+        <a asp-controller="Home" asp-action="Emergency" class="btn btn-danger">Report an emergency</a>
+    </div>
 }
 else
 {
-    <div class="table-responsive">
-        <table class="table table-striped align-middle">
-            <thead><tr><th>#</th><th>Type</th><th>Area</th><th>Hospital</th><th>Status</th><th>Time</th></tr></thead>
-            <tbody>
-            @foreach (var r in Model)
+    foreach (var r in Model)
+    {
+        var st = Step(r.Status);
+        var cls = r.Status == "Admitted" ? "s-done" : st >= 0 ? "s-active" : "s-bad";
+        var badge = r.Status == "Admitted" ? "b-done" : r.Status == "Pending" ? "b-pending" : st >= 0 ? "b-active" : "b-bad";
+        var label = r.Status switch { "AmbulanceOnTheWay" => "Ambulance on the way", "NoResponse" => "No response", _ => r.Status };
+        <div class="mr-card @cls">
+            <div class="mr-top">
+                <div class="mr-title">
+                    <div class="mr-icon">@Icon(r.Type)</div>
+                    <div>
+                        <h5>@r.Type</h5>
+                        <small>Request #@r.RequestId &middot; @r.RequestedAt.ToString("dd MMM yyyy, HH:mm")</small>
+                    </div>
+                </div>
+                <span class="mr-badge @badge">@label</span>
+            </div>
+            <div class="mr-info">
+                <span>📍 Area: <b>@r.Area</b></span>
+                <span>🏥 Hospital: <b>@r.Hospital</b></span>
+            </div>
+            @if (st >= 0)
             {
-                var badge = r.Status switch
-                {
-                    "Admitted" => "bg-success",
-                    "Accepted" or "AmbulanceOnTheWay" => "bg-primary",
-                    "Rejected" or "Cancelled" or "NoResponse" => "bg-secondary",
-                    _ => "bg-warning text-dark"
-                };
-                <tr>
-                    <td>@r.RequestId</td>
-                    <td>@r.Type</td>
-                    <td>@r.Area</td>
-                    <td>@r.Hospital</td>
-                    <td><span class="badge @badge">@r.Status</span></td>
-                    <td>@r.RequestedAt.ToString("dd MMM yyyy, HH:mm")</td>
-                </tr>
+                <div class="mr-steps">
+                    @for (int i = 0; i < steps.Length; i++)
+                    {
+                        <div class="mr-step @(i <= st ? "on" : "")">
+                            <div class="mr-dot">@(i <= st ? "✓" : "")</div>
+                            @steps[i]
+                        </div>
+                    }
+                </div>
             }
-            </tbody>
-        </table>
+        </div>
+    }
+    <div class="text-center mt-3">
+        <a asp-controller="Home" asp-action="Emergency" class="btn btn-danger">New emergency request</a>
     </div>
 }
-<a asp-controller="Home" asp-action="Emergency" class="btn btn-danger">New emergency request</a>
