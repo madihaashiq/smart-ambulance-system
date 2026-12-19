@@ -33,7 +33,7 @@
     @foreach (var r in Model)
     {
         <tr>
-            <td>@r.RequestId</td>
+            <td><a asp-action="Details" asp-route-id="@r.RequestId">@r.RequestId</a></td>
             <td>@r.PatientName</td>
             <td>@r.ContactPhone</td>
             <td>@r.TypeName</td>

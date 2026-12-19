@@ -15,7 +15,7 @@ public class StaffController : Controller
         _beds = beds;
     }
 
-    // The logged-in staff member's user id (stored by Arfa's login code)
+    // The logged-in staff member's user id (stored by the login code)
     private int UserId => int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     public IActionResult Dashboard()
@@ -26,6 +26,19 @@ public class StaffController : Controller
 
         ViewBag.Beds = _beds.GetBeds(hospitalId.Value);
         return View(_beds.GetRequests(hospitalId.Value));
+    }
+
+    public IActionResult Details(int id)
+    {
+        var hospitalId = _beds.GetHospitalIdForStaff(UserId);
+        if (hospitalId == null)
+            return Content("Your account is not linked to a hospital.");
+
+        var request = _beds.GetRequest(id, hospitalId.Value);
+        if (request == null)
+            return NotFound();
+
+        return View(request);
     }
 
     [HttpPost, ValidateAntiForgeryToken]

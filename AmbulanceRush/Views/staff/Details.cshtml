@@ -1,0 +1,36 @@
+@model AmbulanceRush.Models.RequestRow
+@{
+    ViewData["Title"] = "Request details";
+}
+
+<h2>Request #@Model.RequestId</h2>
+
+<table class="table table-bordered w-auto">
+    <tr><th>Patient</th><td>@Model.PatientName</td></tr>
+    <tr><th>Contact phone</th><td>@Model.ContactPhone</td></tr>
+    <tr><th>Emergency type</th><td>@Model.TypeName</td></tr>
+    <tr><th>Area</th><td>@Model.AreaName</td></tr>
+    <tr><th>Landmark</th><td>@Model.Landmark</td></tr>
+    <tr><th>Requested at</th><td>@Model.RequestedAt.ToString("dd MMM yyyy HH:mm")</td></tr>
+    <tr><th>Status</th><td>@Model.Status</td></tr>
+</table>
+
+@if (Model.Status == "Pending")
+{
+    <form asp-action="Accept" asp-route-id="@Model.RequestId" method="post" class="d-inline">
+        <select name="bedType" class="form-select form-select-sm d-inline w-auto">
+            <option value="">Any bed</option>
+            <option>General</option>
+            <option>ICU</option>
+            <option>Emergency</option>
+        </select>
+        <button class="btn btn-success">Accept</button>
+    </form>
+    <form asp-action="Reject" asp-route-id="@Model.RequestId" method="post" class="d-inline">
+        <button class="btn btn-danger">Reject</button>
+    </form>
+}
+
+<p class="mt-3">
+    <a asp-action="Dashboard">Back to dashboard</a>
+</p>
