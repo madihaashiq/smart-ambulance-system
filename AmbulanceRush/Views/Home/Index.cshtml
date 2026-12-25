@@ -44,13 +44,22 @@
     <nav>
         <span class="brand">🚑 Ambulance Rush</span>
         <div class="links">
-            <a asp-controller="Home" asp-action="Emergency">Report Emergency</a>
+            @if (!loggedIn || User.IsInRole("Patient"))
+            {
+                <a asp-controller="Home" asp-action="Emergency">Report Emergency</a>
+            }
             <a asp-controller="Hospitals" asp-action="Index">Hospitals</a>
             <a asp-controller="Map" asp-action="Index">Tracking</a>
             @if (loggedIn)
             {
-                <a asp-controller="Dispatch" asp-action="History">My requests</a>
-                <a asp-controller="Home" asp-action="Map">Route Map</a>
+                @if (User.IsInRole("Patient"))
+                {
+                    <a asp-controller="Dispatch" asp-action="History">My requests</a>
+                }
+                @if (User.IsInRole("HospitalStaff") || User.IsInRole("Admin"))
+                {
+                    <a asp-controller="StaffRequests" asp-action="Index">Hospital Dashboard</a>
+                }
                 <form asp-controller="Account" asp-action="Logout" method="post">
                     <button type="submit">Logout</button>
                 </form>

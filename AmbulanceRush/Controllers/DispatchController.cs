@@ -7,7 +7,7 @@ using Microsoft.Data.SqlClient;
 
 namespace AmbulanceRush.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Patient")]   // only patients can report an emergency and see their requests
 public class DispatchController : Controller
 {
     private readonly Db _db;
@@ -149,11 +149,14 @@ public class DispatchController : Controller
     public IActionResult History()
     {
         var rows = _db.Query(
-            @"SELECT r.RequestId, t.TypeName, a.AreaName, h.Name, r.Status, r.RequestedAt
+            @"SELECT r.RequestId, t.TypeName, a.AreaName, h.Name,
+                     CASE WHEN r.Status = 'Admitted' AND br.Status = 'Released' THEN 'Discharged' ELSE r.Status END,
+                     r.RequestedAt
               FROM EmergencyRequests r
               JOIN EmergencyTypes t ON t.TypeId = r.TypeId
               JOIN Areas a ON a.AreaId = r.AreaId
               JOIN Hospitals h ON h.HospitalId = r.HospitalId
+              LEFT JOIN BedReservations br ON br.RequestId = r.RequestId
               WHERE r.UserId = @u
               ORDER BY r.RequestedAt DESC",
             r => new MyRequestRow(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3),

@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text;
 using AmbulanceRush.Data;
 using AmbulanceRush.Helpers;
 using Microsoft.AspNetCore.Authentication;
@@ -11,6 +12,9 @@ namespace AmbulanceRush.Controllers;
 
 public class AccountController : Controller
 {
+    private const int OtpMinutes = 5;      // OTP validity: how long a code works
+    private const int MaxTries = 5;         // wrong tries allowed before the code is cancelled
+
     private readonly Db _db;
     public AccountController(Db db) => _db = db;
 
@@ -22,7 +26,7 @@ public class AccountController : Controller
         TempData.Peek("UserId") == null ? RedirectToAction("Login") : View();
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Login(string Email, string Password, bool RememberMe)
+    public async Task<IActionResult> Login(string Email, string Password, bool RememberMe, string? ReturnUrl)
     {
         var user = _db.Query(
             "SELECT UserId, FullName, PasswordHash, Role, IsVerified FROM Users WHERE Email = @email",
@@ -58,6 +62,8 @@ public class AccountController : Controller
 
         await HttpContext.SignInAsync(new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = RememberMe });
+        if (!string.IsNullOrEmpty(ReturnUrl) && Url.IsLocalUrl(ReturnUrl)) return LocalRedirect(ReturnUrl);
+        if (user.Role == "HospitalStaff" || user.Role == "Admin") return RedirectToAction("Index", "StaffRequests");
         return RedirectToAction("Emergency", "Home");
     }
 
@@ -102,15 +108,28 @@ public class AccountController : Controller
     {
         if (TempData.Peek("UserId") is not int userId) return RedirectToAction("Login");
 
+        // correct code, not used, not expired and not locked by too many wrong tries
         var rows = _db.Execute(
             @"UPDATE OtpCodes SET IsUsed = 1
-              WHERE UserId = @id AND Code = @code AND IsUsed = 0 AND ExpiresAt > SYSDATETIME()",
+              WHERE UserId = @id AND Code = @code AND IsUsed = 0 AND ExpiresAt > SYSDATETIME() AND Attempts < @max",
             new SqlParameter("@id", userId),
-            new SqlParameter("@code", Code ?? ""));
+            new SqlParameter("@code", HashOtp(userId, Code ?? "")),
+            new SqlParameter("@max", MaxTries));
 
         if (rows == 0)
         {
-            ViewBag.Error = "Wrong or expired code. Login again to get a new one.";
+            // count the wrong try; at MaxTries the code is cancelled
+            _db.Execute("UPDATE OtpCodes SET Attempts = Attempts + 1 WHERE UserId = @id AND IsUsed = 0",
+                new SqlParameter("@id", userId));
+            _db.Execute("UPDATE OtpCodes SET IsUsed = 1 WHERE UserId = @id AND IsUsed = 0 AND Attempts >= @max",
+                new SqlParameter("@id", userId), new SqlParameter("@max", MaxTries));
+
+            var used = _db.Scalar("SELECT ISNULL(MAX(Attempts), 0) FROM OtpCodes WHERE UserId = @id AND IsUsed = 0",
+                new SqlParameter("@id", userId));
+            var left = MaxTries - Convert.ToInt32(used);
+            ViewBag.Error = (used == null || left >= MaxTries)
+                ? "Too many wrong tries, or the code expired. Login again to get a new code."
+                : $"Wrong code. {left} tries left.";
             return View();
         }
 
@@ -128,16 +147,21 @@ public class AccountController : Controller
 
     public IActionResult AccessDenied() => Content("Access denied: you do not have permission to open this page.");
 
-    // 6-digit code jo 5 minute baad expire hota hai
+    // The database keeps only a HASH of the code (SHA-256 of "userId:code"), never the code itself.
+    private static string HashOtp(int userId, string code) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{userId}:{code}")));
+
+    // 6-digit code; it expires after OtpMinutes minutes
     private void SendOtp(int userId)
     {
         var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
 
         _db.Execute("UPDATE OtpCodes SET IsUsed = 1 WHERE UserId = @id", new SqlParameter("@id", userId));
         _db.Execute(
-            "INSERT INTO OtpCodes (UserId, Code, ExpiresAt) VALUES (@id, @code, DATEADD(MINUTE, 5, SYSDATETIME()))",
+            "INSERT INTO OtpCodes (UserId, Code, ExpiresAt) VALUES (@id, @code, DATEADD(MINUTE, @mins, SYSDATETIME()))",
             new SqlParameter("@id", userId),
-            new SqlParameter("@code", code));
+            new SqlParameter("@code", HashOtp(userId, code)),   // store the hash, not the code
+            new SqlParameter("@mins", OtpMinutes));
 
         TempData["UserId"] = userId;
                 var email = (string)_db.Scalar("SELECT Email FROM Users WHERE UserId = @id",
@@ -175,7 +199,7 @@ public class AccountController : Controller
             rows = _db.Execute(
                 @"UPDATE OtpCodes SET IsUsed = 1
                   WHERE UserId = @id AND Code = @code AND IsUsed = 0 AND ExpiresAt > SYSDATETIME()",
-                new SqlParameter("@id", userId), new SqlParameter("@code", Code ?? ""));
+                new SqlParameter("@id", userId), new SqlParameter("@code", HashOtp(userId, Code ?? "")));
 
             if (rows == 1)
             {
@@ -200,4 +224,3 @@ public class AccountController : Controller
         return RedirectToAction("Login");
     }
 }
-

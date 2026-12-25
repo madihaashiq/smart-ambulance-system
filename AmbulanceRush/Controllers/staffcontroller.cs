@@ -4,8 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AmbulanceRush.Controllers;
-
-[Authorize(Roles = "HospitalStaff")]
+[Authorize]
 public partial class StaffController : Controller
 {
     private readonly BedService _beds;

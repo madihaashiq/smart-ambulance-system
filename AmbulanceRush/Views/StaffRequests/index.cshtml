@@ -1,0 +1,149 @@
+@model List<AmbulanceRush.Controllers.HospitalBlock>
+@{
+    ViewData["Title"] = "Hospital Dashboard";
+    int newCount = Model.Sum(b => b.Pending.Count);
+    int progressCount = Model.Sum(b => b.InProgress.Count);
+    int admittedCount = Model.Sum(b => b.Admitted.Count);
+    int dischargedCount = ViewBag.Discharged is int d ? d : 0;
+}
+
+<style>
+    .hd-hero { background: linear-gradient(120deg, #0a193c, #1d4ed8); color: #fff; border-radius: 18px; padding: 26px 30px; margin-bottom: 22px; display: flex; flex-wrap: wrap; gap: 16px; justify-content: space-between; align-items: center; }
+    .hd-hero h2 { margin: 0 0 4px; font-weight: 700; color: #fff; }
+    .hd-hero p { margin: 0; opacity: .85; }
+    .hd-stat { background: #fff; border-radius: 16px; padding: 16px 20px; box-shadow: 0 4px 16px rgba(15,23,42,.08); border-top: 4px solid #94a3b8; }
+    .hd-stat .n { font-size: 32px; font-weight: 800; line-height: 1.1; color: #0f172a; }
+    .hd-stat .l { color: #64748b; font-size: 14px; }
+    .hd-stat.gray { border-top-color: #64748b; } .hd-stat.red { border-top-color: #dc2626; } .hd-stat.blue { border-top-color: #2563eb; } .hd-stat.green { border-top-color: #16a34a; }
+    .hd-hosp { background: #fff; border-radius: 18px; padding: 20px 22px; margin-bottom: 22px; box-shadow: 0 4px 16px rgba(15,23,42,.08); }
+    .hd-hosp-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid #e2e8f0; }
+    .hd-hosp-head h4 { margin: 0; font-weight: 700; color: #0f172a; }
+    .hd-chip { display: inline-block; background: #f1f5f9; color: #334155; border-radius: 30px; padding: 5px 14px; font-size: 13px; font-weight: 600; margin-left: 6px; }
+    .hd-sub { font-weight: 700; color: #475569; margin: 14px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .4px; }
+    .hd-card { background: #f8fafc; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; border: 1px solid #e2e8f0; }
+</style>
+
+<div class="hd-hero">
+    <div>
+        <h2>Hospital Dashboard</h2>
+        <p>Requests that patients have sent to hospitals. Accept, reject and follow them here.</p>
+    </div>
+</div>
+
+@if (ViewBag.Error != null) { <div class="alert alert-warning">@ViewBag.Error</div> }
+@if (TempData["Message"] != null) { <div class="alert alert-success">@TempData["Message"]</div> }
+@if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="hd-stat red"><div class="l">🚨 New requests</div><div class="n">@newCount</div></div></div>
+    <div class="col-6 col-md-3"><div class="hd-stat blue"><div class="l">⏳ In progress</div><div class="n">@progressCount</div></div></div>
+    <div class="col-6 col-md-3"><div class="hd-stat green"><div class="l">🛏 Admitted</div><div class="n">@admittedCount</div></div></div>
+    <div class="col-6 col-md-3"><div class="hd-stat gray"><div class="l">🏠 Discharged</div><div class="n">@dischargedCount</div></div></div>
+</div>
+
+@if (Model.Count == 0)
+{
+    <div class="hd-hosp text-center py-5">
+        <div style="font-size:44px">✅</div>
+        <h5 class="mt-2">No requests right now</h5>
+        <p class="text-muted mb-0">When a patient reserves a bed, the request appears here. This page refreshes every 15 seconds.</p>
+    </div>
+}
+
+@foreach (var b in Model)
+{
+    <section class="hd-hosp">
+        <div class="hd-hosp-head">
+            <h4>🏥 @b.Name</h4>
+            <div>
+                <span class="hd-chip">🛏 Free beds: @b.FreeBeds</span>
+                <span class="hd-chip">🚑 Free ambulances: @b.FreeAmbulances</span>
+            </div>
+        </div>
+
+        @if (b.Pending.Count > 0)
+        {
+            <div class="hd-sub">New requests (@b.Pending.Count)</div>
+            foreach (var r in b.Pending)
+            {
+                <div class="hd-card">
+                    <div class="d-flex justify-content-between flex-wrap gap-2">
+                        <div>
+                            <h5 class="mb-1">@r.EmergencyType <span class="badge bg-danger">Pending</span></h5>
+                            <div>@r.PatientName · @r.Phone</div>
+                            <div class="text-muted small">📍 @r.AreaName @(string.IsNullOrEmpty(r.Landmark) ? "" : "· " + r.Landmark) · @r.RequestedAt.ToString("HH:mm")</div>
+                        </div>
+                        <div class="d-flex gap-2 align-items-start">
+                            <form method="post" asp-controller="StaffRequests" asp-action="Accept">
+                                <input type="hidden" name="requestId" value="@r.RequestId" />
+                                <input type="hidden" name="hospitalId" value="@b.HospitalId" />
+                                <button class="btn btn-success" type="submit">Accept</button>
+                            </form>
+                            <form method="post" asp-controller="StaffRequests" asp-action="Reject">
+                                <input type="hidden" name="requestId" value="@r.RequestId" />
+                                <input type="hidden" name="hospitalId" value="@b.HospitalId" />
+                                <button class="btn btn-outline-danger" type="submit">Reject</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+
+        @if (b.InProgress.Count > 0)
+        {
+            <div class="hd-sub">In progress (@b.InProgress.Count)</div>
+            foreach (var r in b.InProgress)
+            {
+                <div class="hd-card">
+                    <div class="d-flex justify-content-between flex-wrap gap-2">
+                        <div>
+                            <h5 class="mb-1">@r.EmergencyType
+                                <span class="badge @(r.Status == "Accepted" ? "bg-warning text-dark" : "bg-primary")">@(r.Status == "Accepted" ? "Bed reserved" : "Ambulance on the way")</span></h5>
+                            <div>@r.PatientName · @r.Phone</div>
+                            <div class="text-muted small">📍 @r.AreaName · 🛏 Bed @r.BedNumber
+                                @if (r.PlateNo != null) { <text> · 🚑 @r.PlateNo (@r.TripStatus)</text> }</div>
+                        </div>
+                        @if (r.Status == "AmbulanceOnTheWay")
+                        {
+                            <form method="post" asp-controller="StaffRequests" asp-action="Admit">
+                                <input type="hidden" name="requestId" value="@r.RequestId" />
+                                <input type="hidden" name="hospitalId" value="@b.HospitalId" />
+                                <button class="btn btn-success" type="submit">✅ Patient arrived (Admit)</button>
+                            </form>
+                        }
+                        @if (r.Status == "Accepted")
+                        {
+                            <form method="post" asp-controller="StaffRequests" asp-action="SendAmbulance">
+                                <input type="hidden" name="requestId" value="@r.RequestId" />
+                                <input type="hidden" name="hospitalId" value="@b.HospitalId" />
+                                <button class="btn btn-danger" type="submit" @(b.FreeAmbulances == 0 ? "disabled" : "")>🚑 Send ambulance</button>
+                            </form>
+                        }
+                    </div>
+                    @if (r.Status == "Accepted" && b.FreeAmbulances == 0) { <div class="text-danger small mt-2">No free ambulance in this hospital right now.</div> }
+                </div>
+            }
+        }
+
+        @if (b.Admitted.Count > 0)
+        {
+            <div class="hd-sub">Admitted patients (@b.Admitted.Count)</div>
+            foreach (var r in b.Admitted)
+            {
+                <div class="hd-card d-flex justify-content-between flex-wrap gap-2 align-items-center">
+                    <div><strong>@r.PatientName</strong> · Bed @r.BedNumber <span class="text-muted small">(@r.EmergencyType)</span></div>
+                    <form method="post" asp-controller="StaffRequests" asp-action="Discharge">
+                        <input type="hidden" name="requestId" value="@r.RequestId" />
+                        <input type="hidden" name="hospitalId" value="@b.HospitalId" />
+                        <button class="btn btn-outline-secondary" type="submit">Discharge</button>
+                    </form>
+                </div>
+            }
+        }
+    </section>
+}
+
+@section Scripts {
+  <script>setTimeout(function () { location.reload(); }, 15000);</script>
+}

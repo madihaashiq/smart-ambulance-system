@@ -1,10 +1,11 @@
 @model List<AmbulanceRush.Controllers.MyRequestRow>
 @{
     ViewData["Title"] = "My requests";
-    var steps = new[] { "Requested", "Accepted", "Ambulance on the way", "Admitted" };
-    int Step(string s) => s switch { "Pending" => 0, "Accepted" => 1, "AmbulanceOnTheWay" => 2, "Admitted" => 3, _ => -1 };
-    int active = Model.Count(r => Step(r.Status) >= 0 && r.Status != "Admitted");
-    int done = Model.Count(r => r.Status == "Admitted");
+    var steps = new[] { "Requested", "Accepted", "Ambulance on the way", "Admitted", "Discharged" };
+    int Step(string s) => s switch { "Pending" => 0, "Accepted" => 1, "AmbulanceOnTheWay" => 2, "Admitted" => 3, "Discharged" => 4, _ => -1 };
+    int active = Model.Count(r => Step(r.Status) >= 0 && r.Status != "Admitted" && r.Status != "Discharged");
+    int admitted = Model.Count(r => r.Status == "Admitted");
+    int discharged = Model.Count(r => r.Status == "Discharged");
     string Icon(string t) => t switch { "Heart Attack" => "🫀", "Accident" => "🚗", "Fire Injury" => "🔥", "Stroke" => "🧠", _ => "🚑" };
 }
 
@@ -54,7 +55,8 @@
     <div class="mr-stats">
         <div class="mr-stat"><b>@Model.Count</b><span>Total</span></div>
         <div class="mr-stat"><b>@active</b><span>Active</span></div>
-        <div class="mr-stat"><b>@done</b><span>Admitted</span></div>
+        <div class="mr-stat"><b>@admitted</b><span>Admitted</span></div>
+        <div class="mr-stat"><b>@discharged</b><span>Discharged</span></div>
     </div>
 </div>
 
@@ -72,8 +74,8 @@ else
     foreach (var r in Model)
     {
         var st = Step(r.Status);
-        var cls = r.Status == "Admitted" ? "s-done" : st >= 0 ? "s-active" : "s-bad";
-        var badge = r.Status == "Admitted" ? "b-done" : r.Status == "Pending" ? "b-pending" : st >= 0 ? "b-active" : "b-bad";
+        var cls = (r.Status == "Admitted" || r.Status == "Discharged") ? "s-done" : st >= 0 ? "s-active" : "s-bad";
+        var badge = (r.Status == "Admitted" || r.Status == "Discharged") ? "b-done" : r.Status == "Pending" ? "b-pending" : st >= 0 ? "b-active" : "b-bad";
         var label = r.Status switch { "AmbulanceOnTheWay" => "Ambulance on the way", "NoResponse" => "No response", _ => r.Status };
         <div class="mr-card @cls">
             <div class="mr-top">

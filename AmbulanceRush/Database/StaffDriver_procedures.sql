@@ -188,4 +188,36 @@ BEGIN
     INSERT INTO StatusLog (RequestId, ChangedBy, Status) VALUES (@RequestId, @UserId, 'Discharged');
     COMMIT TRANSACTION;
 END
-Go
+GO
+
+-- 6) Hospital confirms: the patient ARRIVED. Trip completed, ambulance free again, patient admitted.
+CREATE OR ALTER PROCEDURE dbo.sp_AdmitPatient
+    @RequestId  INT,
+    @HospitalId INT,
+    @UserId     INT = NULL
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+
+    DECLARE @TripId INT, @AmbulanceId INT;
+    SELECT @TripId = t.TripId, @AmbulanceId = t.AmbulanceId
+    FROM Trips t WITH (UPDLOCK, HOLDLOCK)
+    JOIN EmergencyRequests r ON r.RequestId = t.RequestId
+    WHERE t.RequestId = @RequestId AND r.HospitalId = @HospitalId
+      AND r.Status = 'AmbulanceOnTheWay' AND t.Status <> 'Completed';
+
+    IF @TripId IS NULL THROW 50009, 'No ambulance trip is on the way for this request.', 1;
+
+    UPDATE Trips SET Status = 'Completed', EndTime = SYSDATETIME() WHERE TripId = @TripId;
+    UPDATE Ambulances SET Status = 'Free' WHERE AmbulanceId = @AmbulanceId;
+    UPDATE EmergencyRequests SET Status = 'Admitted' WHERE RequestId = @RequestId;
+    UPDATE BedReservations SET Status = 'Occupied' WHERE RequestId = @RequestId AND Status = 'Reserved';
+    UPDATE Beds SET Status = 'Occupied'
+    WHERE BedId IN (SELECT BedId FROM BedReservations WHERE RequestId = @RequestId AND Status = 'Occupied');
+    INSERT INTO StatusLog (RequestId, ChangedBy, Status) VALUES (@RequestId, @UserId, 'Admitted');
+
+    COMMIT TRANSACTION;
+END
+GO
