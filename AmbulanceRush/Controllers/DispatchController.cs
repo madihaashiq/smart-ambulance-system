@@ -162,6 +162,11 @@ public class DispatchController : Controller
             r => new MyRequestRow(r.GetInt32(0), r.GetString(1), r.GetString(2), r.GetString(3),
                                   r.GetString(4), r.GetDateTime(5)),
             new SqlParameter("@u", UserId));
+        // answers to "no ambulance free: wait or come on your own?" for my accepted requests
+        ViewBag.Choices = _db.Query(
+            "SELECT RequestId, AmbulanceChoice FROM EmergencyRequests WHERE UserId = @u AND Status = 'Accepted' AND AmbulanceChoice IS NOT NULL",
+            r => (Id: r.GetInt32(0), Choice: r.GetString(1)),
+            new SqlParameter("@u", UserId)).ToDictionary(x => x.Id, x => x.Choice);
         return View("~/Views/Home/History.cshtml", rows);
     }
 

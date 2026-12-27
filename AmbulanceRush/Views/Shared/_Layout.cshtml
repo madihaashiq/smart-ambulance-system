@@ -10,7 +10,7 @@
 <body>
     <div class="demo-banner">Demo project for a university course. All hospitals, people and numbers are fictional. This is not a real emergency service.</div>
 
-    <nav class="navbar navbar-expand-lg navbar-dark app-nav">
+    <nav class="navbar navbar-expand-lg navbar-dark app-nav sticky-top">
         <div class="container">
             <a class="navbar-brand fw-bold" asp-controller="Home" asp-action="Index">🚑 Ambulance Rush</a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav">
@@ -32,6 +32,10 @@
                     @if (User.IsInRole("HospitalStaff") || User.IsInRole("Admin"))
                     {
                         <li class="nav-item"><a class="nav-link" asp-controller="StaffRequests" asp-action="Index">Hospital Dashboard</a></li>
+                    }
+                                        @if (User.IsInRole("Admin"))
+                    {
+                        <li class="nav-item"><a class="nav-link" asp-controller="AdminPanel" asp-action="Index">Admin Dashboard</a></li>
                     }
                                     </ul>
                 <div class="d-flex align-items-center gap-2">

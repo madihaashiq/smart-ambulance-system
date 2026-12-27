@@ -1,0 +1,300 @@
+@model AmbulanceRush.Controllers.AdminPanelPage
+@{
+    ViewData["Title"] = "Admin Dashboard";
+    string StatusClass(string s) => s switch
+    {
+        "Pending" => "bg-warning text-dark",
+        "Accepted" => "bg-info text-dark",
+        "AmbulanceOnTheWay" => "bg-primary",
+        "Admitted" => "bg-success",
+        "Discharged" => "bg-secondary",
+        "Rejected" => "bg-danger",
+        "NoResponse" => "bg-dark",
+        _ => "bg-light text-dark"
+    };
+    int unlinked = Model.Staff.Count(x => x.HospitalId == null);
+}
+
+<style>
+    html, body { overflow-x: clip; }   /* clip (not hidden) so the sticky menu keeps working */
+    /* the grid starts BELOW the site header (it is a normal part of the page), and is as wide as the screen */
+    .adm { display: grid; grid-template-columns: 250px 1fr; align-items: stretch;
+           width: 100vw; margin-left: calc(50% - 50vw); margin-right: calc(50% - 50vw); margin-bottom: -1rem; }
+    /* the dark column fills the whole height of the page content, so it never ends in a box */
+    .adm-side { background: linear-gradient(180deg, #0a193c, #1e1b4b 70%, #4c1d95); color: #fff; box-shadow: 4px 0 24px rgba(10,25,60,.35); }
+    /* only the menu inside it follows you while scrolling, just below the fixed top bar (64px) */
+    .adm-side-in { position: sticky; top: 64px; padding: 22px 14px; max-height: calc(100vh - 64px); overflow-y: auto; }
+    .adm-main { padding: 22px 30px 30px; min-width: 0; }
+    .adm-brand { font-weight: 700; font-size: 17px; padding: 4px 10px 14px; border-bottom: 1px solid rgba(255,255,255,.16); margin-bottom: 10px; }
+    .adm-label { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; opacity: .55; margin: 14px 10px 6px; }
+    .adm-item { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: 0; color: #e0e7ff; text-align: left; padding: 11px 12px; border-radius: 12px; font-size: 15px; cursor: pointer; text-decoration: none; transition: .15s; }
+    .adm-item:hover { background: rgba(255,255,255,.12); color: #fff; }
+    .adm-item.on { background: linear-gradient(120deg, #2563eb, #7c3aed); color: #fff; font-weight: 700; }
+    .adm-item .ic { width: 22px; text-align: center; }
+    .adm-item .count { margin-left: auto; background: rgba(255,255,255,.2); border-radius: 20px; padding: 1px 9px; font-size: 12px; }
+    .adm-item .count.warn { background: #f59e0b; color: #1f2937; font-weight: 700; }
+    .ad-hero { background: linear-gradient(120deg, #0a193c, #7c3aed); color: #fff; border-radius: 18px; padding: 26px 30px; margin-bottom: 20px; }
+    .ad-hero h2 { margin: 0 0 4px; font-weight: 700; color: #fff; }
+    .ad-hero p { margin: 0; opacity: .85; }
+    .ad-panel { display: none; }
+    .ad-panel.on { display: block; }
+    .ad-stat { background: #fff; border-radius: 16px; padding: 16px 20px; box-shadow: 0 4px 16px rgba(15,23,42,.08); border-top: 4px solid #94a3b8; height: 100%; }
+    .ad-stat.purple { border-top-color: #7c3aed; } .ad-stat.red { border-top-color: #dc2626; } .ad-stat.blue { border-top-color: #2563eb; } .ad-stat.green { border-top-color: #16a34a; }
+    .ad-stat .n { font-size: 30px; font-weight: 800; line-height: 1.1; color: #0f172a; }
+    .ad-stat .l { color: #64748b; font-size: 14px; }
+    .ad-box { background: #fff; border-radius: 18px; padding: 20px 22px; margin-bottom: 22px; box-shadow: 0 4px 16px rgba(15,23,42,.08); }
+    .ad-box h4 { font-weight: 700; color: #0f172a; margin-bottom: 14px; }
+    .ad-table th { background: #0f172a; color: #fff; font-weight: 600; font-size: 14px; }
+    @@media (max-width: 900px) {
+        .adm { grid-template-columns: 1fr; }
+        .adm-side-in { position: static; max-height: none; }
+        .adm-main { padding: 16px; }
+    }
+</style>
+
+<div class="adm">
+    <aside class="adm-side">
+      <div class="adm-side-in">
+        <div class="adm-brand">🛡️ Admin Menu</div>
+
+        <div class="adm-label">Overview</div>
+        <button type="button" class="adm-item on" data-tab="overview"><span class="ic">📊</span> Dashboard</button>
+        <a class="adm-item" asp-controller="StaffRequests" asp-action="Index"><span class="ic">🚨</span> Live requests <span class="count">@Model.ActiveRequests</span></a>
+
+        <div class="adm-label">Management</div>
+        <button type="button" class="adm-item" data-tab="staff"><span class="ic">🩺</span> Staff accounts <span class="count @(unlinked > 0 ? "warn" : "")">@Model.StaffCount</span></button>
+        <button type="button" class="adm-item" data-tab="patients"><span class="ic">🧑</span> Patients <span class="count">@Model.Patients</span></button>
+        <button type="button" class="adm-item" data-tab="add"><span class="ic">➕</span> Add hospital</button>
+
+        <div class="adm-label">Reports</div>
+        <button type="button" class="adm-item" data-tab="requests"><span class="ic">📋</span> Request history</button>
+      </div>
+    </aside>
+
+    <section class="adm-main">
+        <div class="ad-hero">
+            <h2>Admin Dashboard</h2>
+            <p>The whole system in one place: hospitals, staff, patients and every request.</p>
+        </div>
+
+        @if (ViewBag.Error != null) { <div class="alert alert-warning">@ViewBag.Error</div> }
+        @if (TempData["Message"] != null) { <div class="alert alert-success">@TempData["Message"]</div> }
+        @if (TempData["Error"] != null) { <div class="alert alert-danger">@TempData["Error"]</div> }
+
+        @* ================= Overview ================= *@
+        <div class="ad-panel on" id="tab-overview">
+            <div class="row g-3 mb-4">
+                <div class="col-6 col-lg"><div class="ad-stat purple"><div class="l">🧑 Patients</div><div class="n">@Model.Patients</div></div></div>
+                <div class="col-6 col-lg"><div class="ad-stat blue"><div class="l">🩺 Hospital staff</div><div class="n">@Model.StaffCount</div></div></div>
+                <div class="col-6 col-lg"><div class="ad-stat green"><div class="l">🏥 Hospitals</div><div class="n">@Model.HospitalCount</div></div></div>
+                <div class="col-6 col-lg"><div class="ad-stat"><div class="l">📅 Requests today</div><div class="n">@Model.RequestsToday</div></div></div>
+                <div class="col-6 col-lg"><div class="ad-stat red"><div class="l">🚨 Active requests</div><div class="n">@Model.ActiveRequests</div></div></div>
+            </div>
+
+            <div class="ad-box">
+                <h4>🏥 Hospitals</h4>
+                <div class="table-responsive">
+                    <table class="table ad-table align-middle mb-0">
+                        <thead><tr><th>Hospital</th><th>Area</th><th>Free beds</th><th>Free ambulances</th><th>Staff</th><th>Active requests</th></tr></thead>
+                        <tbody>
+                        @foreach (var h in Model.Hospitals)
+                        {
+                            <tr>
+                                <td><strong>@h.Name</strong></td>
+                                <td>@h.Area</td>
+                                <td><span class="badge @(h.FreeBeds == 0 ? "bg-danger" : "bg-success")">@h.FreeBeds / @h.TotalBeds</span></td>
+                                <td>@h.FreeAmbulances</td>
+                                <td>@h.StaffCount</td>
+                                <td>@h.ActiveRequests</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        @* ================= Staff accounts ================= *@
+        <div class="ad-panel" id="tab-staff">
+            <div class="ad-box">
+                <h4>🩺 Staff accounts</h4>
+                @if (unlinked > 0)
+                {
+                    <div class="alert alert-warning py-2">@unlinked staff account(s) are not linked to a hospital yet. Choose a hospital for them below.</div>
+                }
+                @if (Model.Staff.Count == 0)
+                {
+                    <p class="text-muted mb-0">No hospital staff accounts yet. Staff can sign up from the Sign up page (Hospital Staff tab).</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table ad-table align-middle mb-0">
+                            <thead><tr><th>Name</th><th>Email</th><th>Hospital</th><th></th></tr></thead>
+                            <tbody>
+                            @foreach (var s in Model.Staff)
+                            {
+                                <tr>
+                                    <td>@s.Name @if (s.HospitalId == null) { <span class="badge bg-warning text-dark ms-1">Not linked</span> }</td>
+                                    <td>@s.Email</td>
+                                    <td>
+                                        <form method="post" asp-controller="AdminPanel" asp-action="ChangeStaffHospital" class="d-flex gap-2">
+                                            <input type="hidden" name="UserId" value="@s.UserId" />
+                                            <select name="HospitalId" class="form-select form-select-sm" required>
+                                                @if (s.HospitalId == null) { <option value="">Choose hospital</option> }
+                                                @foreach (var h in Model.Hospitals)
+                                                {
+                                                    <option value="@h.Id" selected="@(h.Id == s.HospitalId)">@h.Name</option>
+                                                }
+                                            </select>
+                                            <button class="btn btn-sm btn-primary" type="submit">Save</button>
+                                        </form>
+                                    </td>
+                                    <td>
+                                        <form method="post" asp-controller="AdminPanel" asp-action="RemoveStaff" onsubmit="return confirm('Remove staff access for this account?');">
+                                            <input type="hidden" name="UserId" value="@s.UserId" />
+                                            <button class="btn btn-sm btn-outline-danger" type="submit">Remove access</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* ================= Patients ================= *@
+        <div class="ad-panel" id="tab-patients">
+            <div class="ad-box">
+                <h4>🧑 Patients <span class="text-muted fs-6">(latest 100)</span></h4>
+                @if (Model.PatientRows.Count == 0)
+                {
+                    <p class="text-muted mb-0">No patient accounts yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table ad-table align-middle mb-0">
+                            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th><th>Requests</th></tr></thead>
+                            <tbody>
+                            @foreach (var p in Model.PatientRows)
+                            {
+                                <tr>
+                                    <td>@p.Name</td>
+                                    <td>@p.Email</td>
+                                    <td>@(p.Phone ?? "-")</td>
+                                    <td>@p.Joined.ToString("yyyy-MM-dd")</td>
+                                    <td><span class="badge bg-secondary">@p.Requests</span></td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* ================= Add hospital ================= *@
+        <div class="ad-panel" id="tab-add">
+            <div class="ad-box">
+                <h4>➕ Add a hospital</h4>
+                <form method="post" asp-controller="AdminPanel" asp-action="AddHospital" class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Hospital name</label>
+                        <input type="text" name="Name" class="form-control" maxlength="150" required placeholder="e.g. Demo Care Hospital E">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Area</label>
+                        <select name="AreaId" class="form-select" required>
+                            <option value="">Select area</option>
+                            @foreach (var a in Model.Areas) { <option value="@a.Id">@a.Name</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Specialty</label>
+                        <select name="Specialty" class="form-select">
+                            @foreach (var sp in Model.SpecialtyList) { <option>@sp</option> }
+                        </select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Number of beds</label>
+                        <input type="number" name="Beds" class="form-control" min="1" max="50" value="10" required>
+                    </div>
+                    <div class="col-12">
+                        <button class="btn btn-success px-4" type="submit">Add hospital</button>
+                        <span class="text-muted small ms-2">Each new hospital gets the chosen beds and one demo ambulance. All data is demo data.</span>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        @* ================= Request history ================= *@
+        <div class="ad-panel" id="tab-requests">
+            <div class="ad-box">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+                    <h4 class="mb-0">📋 Request history <span class="text-muted fs-6">(latest 50)</span></h4>
+                    <select id="reqFilter" class="form-select form-select-sm" style="width:auto">
+                        <option value="">All statuses</option>
+                        <option>Pending</option><option>Accepted</option><option>AmbulanceOnTheWay</option>
+                        <option>Admitted</option><option>Discharged</option><option>Rejected</option><option>NoResponse</option>
+                    </select>
+                </div>
+                @if (Model.Requests.Count == 0)
+                {
+                    <p class="text-muted mb-0">No requests yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table ad-table align-middle mb-0" id="reqTable">
+                            <thead><tr><th>#</th><th>Patient</th><th>Hospital</th><th>Emergency</th><th>Status</th><th>Time</th></tr></thead>
+                            <tbody>
+                            @foreach (var r in Model.Requests)
+                            {
+                                <tr data-status="@r.Status">
+                                    <td>@r.Id</td>
+                                    <td>@r.Patient</td>
+                                    <td>@r.Hospital</td>
+                                    <td>@r.Type</td>
+                                    <td><span class="badge @StatusClass(r.Status)">@r.Status</span></td>
+                                    <td>@r.At.ToString("yyyy-MM-dd HH:mm")</td>
+                                </tr>
+                            }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+  <script>
+    (function () {
+      var items = document.querySelectorAll('.adm-item[data-tab]');
+      function show(name) {
+        if (!document.getElementById('tab-' + name)) name = 'overview';
+        document.querySelectorAll('.ad-panel').forEach(function (p) { p.classList.remove('on'); });
+        items.forEach(function (i) { i.classList.remove('on'); });
+        document.getElementById('tab-' + name).classList.add('on');
+        document.querySelector('.adm-item[data-tab="' + name + '"]').classList.add('on');
+        try { sessionStorage.setItem('adminTab', name); } catch (e) { }
+      }
+      items.forEach(function (i) { i.addEventListener('click', function () { show(i.dataset.tab); }); });
+      var saved = 'overview';
+      try { saved = sessionStorage.getItem('adminTab') || 'overview'; } catch (e) { }
+      show(saved);
+
+      // request history: filter by status
+      var f = document.getElementById('reqFilter');
+      if (f) f.addEventListener('change', function () {
+        document.querySelectorAll('#reqTable tbody tr').forEach(function (tr) {
+          tr.style.display = (!f.value || tr.dataset.status === f.value) ? '' : 'none';
+        });
+      });
+    })();
+  </script>
+}
