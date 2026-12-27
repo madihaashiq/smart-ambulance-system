@@ -7,7 +7,7 @@ A patient reports an emergency, the system finds hospitals with a free bed, the 
 
 ## Features
 
-- **Accounts:** sign up, login, e-mail OTP verification and password reset. Roles: Patient, Hospital Staff, Driver, Admin.
+- **Accounts:** sign up, login, e-mail OTP verification and password reset. Roles: Patient, Hospital Staff, Admin.
 - **Staff approval:** new hospital staff accounts wait for the admin's approval before they can log in.
 - **Emergency request:** type (Heart Attack, Accident, Fire Injury), area and phone. One active request per patient.
 - **Hospital search:** hospitals with free beds, ranked by travel time and specialty, with a map (Leaflet).
@@ -15,9 +15,9 @@ A patient reports an emergency, the system finds hospitals with a free bed, the 
 - **Bed reservation:** done with stored procedures, each in one transaction (all steps happen or none).
 - **Hospital dashboard:** accept, reject, send ambulance, admit, discharge. Staff see only their own hospital.
 - **Transport choice:** after acceptance the patient says "I need an ambulance" or "I will come myself".
-- **Ambulance and driver:** the driver updates the trip status. Live status and a tracking map for the patient.
+- **Ambulances:** each hospital manages its own ambulances (there is no driver portal). Staff send an ambulance and update the trip. Live status and a tracking map for the patient.
 - **E-mail notifications:** bed reserved, ambulance on the way, ambulance busy, discharged (bed free).
-- **Admin panel:** hospitals, staff approval, create staff and driver accounts.
+- **Admin panel:** hospitals, staff approval, create staff accounts.
 - **Reports:** bed occupancy and KPIs (staff see only their own hospital).
 
 ## Tech stack
@@ -71,7 +71,6 @@ Password for all accounts: `Demo@1234`
 | Admin | admin@example.com |
 | Patient | patient1@example.com |
 | Hospital Staff | staffa@example.com ... staffd@example.com |
-| Driver | driver1@example.com ... driver4@example.com |
 
 Demo e-mail addresses are not real, so they receive no e-mail. To test the notifications, sign up a patient with a real e-mail address.
 
@@ -95,7 +94,7 @@ Patient reports emergency -> chooses hospital with free bed -> request = Pending
 |---|---|---|
 | Arfa Jutt | 2026(S)-SE-33 | Accounts, login, OTP, emergency request |
 | Minahil Sageer | 2026(S)-SE-8 | Hospital dashboard and bed reservation |
-| Maha Shakeel | 2026(S)-SE-21 | Ambulance, driver, live status |
+| Maha Shakeel | 2026(S)-SE-21 | Ambulance and live status |
 | Madiha Ashiq | 2026(S)-SE-27 | Hospital search, map, admin |
 
 Submitted to: Sir Muhammad Osama Moazam and Miss Naseeb. Institute of Data Science, University of Engineering and Technology, Lahore. Fall 2026.
