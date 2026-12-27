@@ -1,0 +1,100 @@
+@{
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Map - Ambulance Rush</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    <style>
+        body { margin:0; font-family:"Segoe UI",sans-serif; }
+        nav { height:56px; background:#14274e; color:#fff; display:flex; justify-content:space-between; align-items:center; padding:0 24px; }
+        nav a { color:#fff; text-decoration:none; }
+        #map { height:calc(100vh - 56px); }
+    </style>
+</head>
+<body>
+    <nav>
+        <b>🚑 Ambulance Rush · Map (demo data)</b>
+        <a asp-controller="Home" asp-action="Emergency">← Back</a>
+    </nav>
+    <div id="map"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script>
+        const hospitals = @Json.Serialize((object)ViewBag.Hospitals);
+        const roads = @Json.Serialize((object)ViewBag.Roads);
+
+        const map = L.map('map').setView([31.495, 74.33], 12);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '&copy; OpenStreetMap contributors'
+        }).addTo(map);
+
+        roads.forEach(r => {
+            L.polyline([[r.fromLat, r.fromLng], [r.toLat, r.toLng]], { color: '#1f5c99', weight: 3, dashArray: '8' })
+                .bindTooltip(r.minutes + ' min', { permanent: true })
+                .addTo(map);
+        });
+
+        hospitals.forEach(h => {
+            const text = document.createElement('div');
+            text.textContent = '🏥 ' + h.name + ' | Free beds: ' + h.beds;
+            L.circleMarker([h.lat, h.lng], { radius: 11, color: '#fff', weight: 2, fillOpacity: 1,
+                                             fillColor: h.beds > 0 ? '#16a34a' : '#dc2626' })
+                .bindPopup(text)
+                .addTo(map);
+        });
+           // ---- Real road route (OSRM) ----
+        const panel = L.control({ position: 'topright' });
+        panel.onAdd = () => {
+            const box = L.DomUtil.create('div');
+            box.id = 'routeInfo';
+            L.DomEvent.disableClickPropagation(box);
+            box.style.cssText = 'background:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:260px;font-size:14px';
+            box.textContent = 'Click on the map to set the emergency location.';
+            return box;
+        };
+        panel.addTo(map);
+
+        const osrm = 'https://router.project-osrm.org';
+        let pin, line, latest = 0;
+
+        map.on('click', async e => {
+            const request = ++latest;
+            const box = document.getElementById('routeInfo');
+            const open = hospitals.filter(h => h.beds > 0);
+            if (pin) pin.remove();
+            if (line) line.remove();
+            pin = L.marker(e.latlng).addTo(map);
+            if (open.length === 0) { box.textContent = 'No hospital has a free bed.'; return; }
+            box.textContent = 'Finding the fastest route...';
+
+            try {
+                const start = e.latlng.lng + ',' + e.latlng.lat;
+                const points = [start, ...open.map(h => h.lng + ',' + h.lat)].join(';');
+                const table = await (await fetch(osrm + '/table/v1/driving/' + points + '?sources=0')).json();
+                const times = table.durations[0].slice(1);
+
+                let best = -1;
+                times.forEach((t, i) => { if (t !== null && (best < 0 || t < times[best])) best = i; });
+                if (best < 0) { box.textContent = 'No road found from here.'; return; }
+
+                const h = open[best];
+                const data = await (await fetch(osrm + '/route/v1/driving/' + start + ';' + h.lng + ',' + h.lat
+                    + '?overview=full&geometries=geojson')).json();
+                if (request !== latest) return;
+
+                const route = data.routes[0];
+                line = L.geoJSON(route.geometry, { style: { color: '#dc2626', weight: 6 } }).addTo(map);
+                map.fitBounds(line.getBounds(), { padding: [50, 50] });
+                box.textContent = '🏥 ' + h.name + ' · ' + (route.distance / 1000).toFixed(1) + ' km · about '
+                    + Math.ceil(route.duration / 60) + ' min (without traffic) · ' + h.beds + ' free beds';
+            } catch {
+                if (request === latest) box.textContent = 'Route service is not reachable. Check the internet.';
+            }
+        });
+    </script>
+</body>
+</html>

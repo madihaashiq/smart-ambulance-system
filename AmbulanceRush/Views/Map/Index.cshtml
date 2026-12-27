@@ -1,0 +1,39 @@
+@{ ViewData["Title"] = "Tracking Map"; }
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+
+<h2 class="mb-1">Tracking map</h2>
+@if (TempData["Info"] != null)
+{
+    <div class="alert alert-success">✅ @TempData["Info"]</div>
+}
+<p class="text-muted">Demo simulation. Choose where the patient is and which hospital sends the ambulance.</p>
+
+<div id="mapError" class="alert alert-warning d-none"></div>
+
+<div class="row g-2 align-items-end mb-3">
+    <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold" for="patientArea">Patient area</label>
+        <select class="form-select" id="patientArea"></select>
+    </div>
+    <div class="col-12 col-md-4">
+        <label class="form-label fw-semibold" for="hospitalSelect">Hospital (sends the ambulance)</label>
+        <select class="form-select" id="hospitalSelect"></select>
+    </div>
+    <div class="col-12 col-md-4">
+        <button class="btn btn-danger w-100" id="startBtn" type="button">🚑 Start simulation</button>
+    </div>
+</div>
+
+<div id="routeInfo" class="alert alert-info d-none"></div>
+<div id="map" style="height:480px; min-height:480px; width:100%; border-radius:10px; border:1px solid #d8dde8; background:#e8eef5;"></div>
+<p class="small text-muted mt-2">Map: © OpenStreetMap contributors. Hospitals are fictional. The ambulance moves along the shortest route (Dijkstra) between the areas.</p>
+
+@section Scripts {
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+    if (typeof L === 'undefined') {
+      document.getElementById('map').innerHTML = '<p style="padding:20px;color:#b91c1c">The map library could not be loaded. Check the internet connection and press Ctrl+Shift+R.</p>';
+    }
+  </script>
+  <script src="~/js/map.js" asp-append-version="true"></script>
+}
