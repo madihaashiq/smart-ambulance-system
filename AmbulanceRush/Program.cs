@@ -7,6 +7,9 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddSingleton<Db>();
 builder.Services.AddScoped<AmbulanceRush.Services.BedService>();
 builder.Services.AddSingleton<IHospitalRepository, HospitalRepository>();
+builder.Services.AddSingleton<RealHospitalImporter>();
+builder.Services.AddHostedService<AmbulanceRush.Helpers.RequestTimeoutService>();
+builder.Services.AddScoped<AmbulanceRush.Services.BedService>();
 
 builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(options =>
