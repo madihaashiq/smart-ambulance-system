@@ -14,12 +14,20 @@ public class AccountController : Controller
 {
     private const int OtpMinutes = 5;      // OTP validity: how long a code works
     private const int MaxTries = 5;         // wrong tries allowed before the code is cancelled
+    private const int MaxLoginFails = 5;    // wrong passwords allowed before the account is locked
+    private const int LockMinutes = 5;      // how long the account stays locked
 
     private readonly Db _db;
-    public AccountController(Db db) => _db = db;
+    private readonly ILogger<AccountController> _log;
+    public AccountController(Db db, ILogger<AccountController> log) { _db = db; _log = log; }
 
     [HttpGet] public IActionResult Login() => View();
-    [HttpGet] public IActionResult Register() => View();
+    [HttpGet] public IActionResult Register() { LoadHospitals(); return View(); }
+
+    // hospitals for the "Hospital Staff" tab of the sign-up page
+    private void LoadHospitals() =>
+        ViewBag.Hospitals = _db.Query("SELECT HospitalId, Name FROM Hospitals ORDER BY Name",
+            r => (Id: r.GetInt32(0), Name: r.GetString(1)));
 
     [HttpGet]
     public IActionResult VerifyOtp() =>
@@ -29,22 +37,53 @@ public class AccountController : Controller
     public async Task<IActionResult> Login(string Email, string Password, bool RememberMe, string? ReturnUrl)
     {
         var user = _db.Query(
-            "SELECT UserId, FullName, PasswordHash, Role, IsVerified FROM Users WHERE Email = @email",
+            @"SELECT UserId, FullName, PasswordHash, Role, IsVerified,
+                     CASE WHEN LockoutUntil > SYSDATETIME() THEN DATEDIFF(MINUTE, SYSDATETIME(), LockoutUntil) + 1 ELSE 0 END
+              FROM Users WHERE Email = @email",
             r => new
             {
                 Id = r.GetInt32(0),
                 Name = r.GetString(1),
                 Hash = r.GetString(2),
                 Role = r.GetString(3),
-                Verified = r.GetBoolean(4)
+                Verified = r.GetBoolean(4),
+                LockMinutes = r.GetInt32(5)
             },
             new SqlParameter("@email", Email ?? "")).FirstOrDefault();
 
+        // account is locked after too many wrong passwords
+        if (user != null && user.LockMinutes > 0)
+        {
+            _log.LogWarning("Login blocked: user {UserId} is locked for {Minutes} more minute(s)", user.Id, user.LockMinutes);
+            ViewBag.Error = $"Too many wrong passwords. Try again in {user.LockMinutes} minute(s).";
+            return View();
+        }
+
         if (user == null || !PasswordHelper.Verify(Password ?? "", user.Hash))
         {
+            if (user != null)
+            {
+                // count the wrong password; at MaxLoginFails the account is locked for LockMinutes
+                _db.Execute(
+                    @"UPDATE Users
+                      SET FailedLogins = CASE WHEN FailedLogins + 1 >= @max THEN 0 ELSE FailedLogins + 1 END,
+                          LockoutUntil = CASE WHEN FailedLogins + 1 >= @max THEN DATEADD(MINUTE, @mins, SYSDATETIME()) ELSE LockoutUntil END
+                      WHERE UserId = @id",
+                    new SqlParameter("@max", MaxLoginFails), new SqlParameter("@mins", LockMinutes),
+                    new SqlParameter("@id", user.Id));
+                _log.LogWarning("Wrong password for user {UserId}", user.Id);
+            }
+            else
+            {
+                _log.LogWarning("Login with an email that has no account");
+            }
             ViewBag.Error = "Wrong email or password.";
             return View();
         }
+
+        // correct password: clear the failed-login counter
+        _db.Execute("UPDATE Users SET FailedLogins = 0, LockoutUntil = NULL WHERE UserId = @id AND (FailedLogins > 0 OR LockoutUntil IS NOT NULL)",
+            new SqlParameter("@id", user.Id));
 
         if (!user.Verified)
         {
@@ -63,13 +102,21 @@ public class AccountController : Controller
         await HttpContext.SignInAsync(new ClaimsPrincipal(identity),
             new AuthenticationProperties { IsPersistent = RememberMe });
         if (!string.IsNullOrEmpty(ReturnUrl) && Url.IsLocalUrl(ReturnUrl)) return LocalRedirect(ReturnUrl);
-        if (user.Role == "HospitalStaff" || user.Role == "Admin") return RedirectToAction("Index", "StaffRequests");
-        return RedirectToAction("Emergency", "Home");
+        // the User class (Patient / HospitalStaff / Admin) knows its own first page
+        var home = AmbulanceRush.Models.User.HomeFor(user.Role);
+        return RedirectToAction(home.Action, home.Controller);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult Register(string FullName, string Email, string Phone, string Password, string ConfirmPassword)
+    public IActionResult Register(string FullName, string Email, string Phone, string Password, string ConfirmPassword, string? AccountType, int? HospitalId)
     {
+        LoadHospitals();
+        bool staff = AccountType == "Staff";
+        if (staff && HospitalId == null)
+        {
+            ViewBag.Error = "Please choose your hospital.";
+            return View();
+        }
         if (string.IsNullOrWhiteSpace(FullName) || string.IsNullOrWhiteSpace(Email) ||
             Password == null || Password.Length < 8)
         {
@@ -93,12 +140,19 @@ public class AccountController : Controller
         var userId = (int)_db.Scalar(
             @"INSERT INTO Users (FullName, Email, PasswordHash, Phone, Role)
               OUTPUT INSERTED.UserId
-              VALUES (@name, @email, @hash, @phone, 'Patient')",
+              VALUES (@name, @email, @hash, @phone, @role)",
             new SqlParameter("@name", FullName),
             new SqlParameter("@email", Email),
             new SqlParameter("@hash", PasswordHelper.Hash(Password)),
-            new SqlParameter("@phone", (object?)Phone ?? DBNull.Value))!;
+            new SqlParameter("@phone", (object?)Phone ?? DBNull.Value),
+            new SqlParameter("@role", staff ? "HospitalStaff" : "Patient"))!;
 
+        // Staff sign-up: link the new account to the chosen hospital
+        if (staff)
+            _db.Execute("INSERT INTO HospitalStaff (UserId, HospitalId) VALUES (@u, @h)",
+                new SqlParameter("@u", userId), new SqlParameter("@h", HospitalId!.Value));
+
+        _log.LogInformation("New {Role} account registered: user {UserId}", staff ? "HospitalStaff" : "Patient", userId);
         SendOtp(userId);
         return RedirectToAction("VerifyOtp");
     }
@@ -130,6 +184,7 @@ public class AccountController : Controller
             ViewBag.Error = (used == null || left >= MaxTries)
                 ? "Too many wrong tries, or the code expired. Login again to get a new code."
                 : $"Wrong code. {left} tries left.";
+            _log.LogWarning("Wrong OTP for user {UserId}", userId);
             return View();
         }
 
@@ -164,13 +219,15 @@ public class AccountController : Controller
             new SqlParameter("@mins", OtpMinutes));
 
         TempData["UserId"] = userId;
-                var email = (string)_db.Scalar("SELECT Email FROM Users WHERE UserId = @id",
+        var email = (string)_db.Scalar("SELECT Email FROM Users WHERE UserId = @id",
             new SqlParameter("@id", userId))!;
         var sent = EmailSender.SendOtp(
             HttpContext.RequestServices.GetRequiredService<IConfiguration>(), email, code);
+        if (!sent) _log.LogError("OTP email could not be sent to user {UserId}", userId);
         TempData["DemoOtp"] = sent ? null : code;   // email fail ho to screen par
     }
-        [HttpGet] public IActionResult ForgotPassword() => View();
+
+    [HttpGet] public IActionResult ForgotPassword() => View();
 
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult ForgotPassword(string Email)
@@ -193,32 +250,34 @@ public class AccountController : Controller
             return View();
         }
 
-        var rows = 0;
-        if (TempData.Peek("UserId") is int userId)
+        var code = (Code ?? "").Trim();          // spaces from copy-paste are removed
+        if (TempData.Peek("UserId") is not int userId)
         {
-            rows = _db.Execute(
-                @"UPDATE OtpCodes SET IsUsed = 1
-                  WHERE UserId = @id AND Code = @code AND IsUsed = 0 AND ExpiresAt > SYSDATETIME()",
-                new SqlParameter("@id", userId), new SqlParameter("@code", HashOtp(userId, Code ?? "")));
-
-            if (rows == 1)
-            {
-                _db.Execute("UPDATE Users SET PasswordHash = @hash, IsVerified = 1 WHERE UserId = @id",
-                    new SqlParameter("@hash", PasswordHelper.Hash(Password)),
-                    new SqlParameter("@id", userId));
-            }
-            else
-            {
-                // one wrong try cancels the code, so nobody can keep guessing
-                _db.Execute("UPDATE OtpCodes SET IsUsed = 1 WHERE UserId = @id", new SqlParameter("@id", userId));
-            }
+            ViewBag.Error = "Session expired. Please click Forgot password again to get a new code.";
+            return View();
         }
+
+        var rows = _db.Execute(
+            @"UPDATE OtpCodes SET IsUsed = 1
+              WHERE UserId = @id AND Code = @code AND IsUsed = 0 AND ExpiresAt > SYSDATETIME() AND Attempts < @max",
+            new SqlParameter("@id", userId),
+            new SqlParameter("@code", HashOtp(userId, code)),
+            new SqlParameter("@max", MaxTries));
 
         if (rows != 1)
         {
-            ViewBag.Error = "Wrong or expired code. Please request a new one.";
+            // count the wrong try; at MaxTries the code is cancelled
+            _db.Execute("UPDATE OtpCodes SET Attempts = Attempts + 1 WHERE UserId = @id AND IsUsed = 0",
+                new SqlParameter("@id", userId));
+            _db.Execute("UPDATE OtpCodes SET IsUsed = 1 WHERE UserId = @id AND IsUsed = 0 AND Attempts >= @max",
+                new SqlParameter("@id", userId), new SqlParameter("@max", MaxTries));
+            ViewBag.Error = "Wrong or expired code. Check the newest email, or click Forgot password again.";
             return View();
         }
+
+        _db.Execute("UPDATE Users SET PasswordHash = @hash, IsVerified = 1 WHERE UserId = @id",
+            new SqlParameter("@hash", PasswordHelper.Hash(Password)),
+            new SqlParameter("@id", userId));
 
         TempData.Clear();
         return RedirectToAction("Login");
